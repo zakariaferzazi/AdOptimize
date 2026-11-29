@@ -12,6 +12,7 @@ export const metadata: Metadata = buildPageMetadata({
 
 const providers = [
   { name: 'Google / Firebase', purpose: 'User authentication and selected application data storage and synchronization.', location: 'Google-operated infrastructure; region depends on configuration.' },
+  { name: 'Google Tag Manager / Google Analytics', purpose: 'Tag management and analytics when configured in the Google Tag Manager container.', location: 'Google-operated services.' },
   { name: 'Google Ads API and Google OAuth', purpose: 'Authorized Google sign-in, Google Ads account data retrieval, and supported approved campaign operations.', location: 'Google-operated services.' },
   { name: 'Cloudflare', purpose: 'Application hosting, server execution, D1-backed billing and agent records, and delivery infrastructure.', location: 'Cloudflare infrastructure; processing may occur globally.' },
   { name: 'Polar', purpose: 'Checkout, recurring subscription billing, applicable tax handling, invoices, and customer billing portal.', location: 'Polar billing services.' },

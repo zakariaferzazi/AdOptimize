@@ -6,7 +6,7 @@ import { BrandLogo } from '@/components/ui/brand-logo';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Cookie Policy - AdOptimize',
-  description: 'How AdOptimize uses essential cookies and browser storage for authentication, billing sessions, and user preferences.',
+  description: 'How AdOptimize uses cookies and browser storage for authentication, billing sessions, user preferences, and analytics.',
   path: '/cookie-policy',
 });
 
@@ -44,7 +44,7 @@ export default function CookiePolicyPage() {
           </section>
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">4. Analytics and advertising cookies</h2>
-            <p>AdOptimize does not use this policy to claim the presence or absence of every third-party tracking technology. Any analytics or optional tracking added in the future should be disclosed here and, where required by law, presented with the appropriate consent controls. Current legal consent requirements must be reviewed for each deployment region.</p>
+            <p>AdOptimize loads Google Tag Manager, which can run Google Analytics and other tags configured in its container. These tags may use cookies or similar technologies to collect usage information. The tags configured in the container and consent requirements must be reviewed for each deployment region.</p>
           </section>
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">5. Your choices</h2>

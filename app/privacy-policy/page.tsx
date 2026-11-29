@@ -135,7 +135,7 @@ export default function PrivacyPolicyPage() {
 
           <section className="space-y-3">
             <h2 className="text-lg font-bold text-slate-900">8. Cookies, children, and international users</h2>
-            <p>AdOptimize uses essential session and preference storage described in the <Link href="/cookie-policy" className="font-semibold text-[#6D28D9] underline">Cookie Policy</Link>. The service is not intended for children. Users may access the service from different countries, and data may be processed by providers in countries with different privacy laws; any required transfer safeguards and consent mechanisms require legal confirmation for the launch jurisdictions.</p>
+            <p>AdOptimize uses session and preference storage and loads Google Tag Manager, which can run analytics tags, as described in the <Link href="/cookie-policy" className="font-semibold text-[#6D28D9] underline">Cookie Policy</Link>. The service is not intended for children. Users may access the service from different countries, and data may be processed by providers in countries with different privacy laws; any required transfer safeguards and consent mechanisms require legal confirmation for the launch jurisdictions.</p>
           </section>
 
           <section className="space-y-3">
