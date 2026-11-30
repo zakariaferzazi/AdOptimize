@@ -67,6 +67,20 @@ export function LandingFooter() {
           <LandingPrimaryCta className="!h-auto !rounded-none !bg-transparent !p-0 !text-[#6B7280] !shadow-none hover:!bg-transparent hover:!text-[#2E1065]" />
         </div>
       </div>
+      <div className={`${landing.container} flex flex-wrap items-center gap-4 border-t border-[#DDD6FE] py-6`}>
+        <a href="https://openhunts.com" target="_blank" rel="noopener noreferrer" title="OpenHunts Club" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+          {/* Keep the original image URL for OpenHunts verification. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img alt="OpenHunts Club Member" height="105" src="https://cdn.openhunts.com/badges/club.webp" style={{ width: 195, height: 'auto' }} width="486" />
+        </a>
+        <span style={{ display: 'inline-block', textAlign: 'center', fontFamily: 'system-ui, sans-serif', lineHeight: 1 }}>
+          <a href="https://tools.launchllama.co/products/adoptimize" target="_blank" rel="noopener noreferrer" style={{ display: 'block', lineHeight: 0 }} className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="https://tools.launchllama.co/featured-badge.png?v=2" alt="Launch Llama Tools" width="200" height="52" style={{ display: 'block', border: 0 }} />
+          </a>
+          <a href="https://mcpshelf.co/?utm_source=badge&utm_medium=referral" target="_blank" rel="noopener noreferrer" style={{ display: 'block', marginTop: -2, paddingTop: 0, fontSize: 7, fontWeight: 600, color: '#888', textDecoration: 'none', lineHeight: 1, letterSpacing: '0.02em' }} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">Launch your MCP</a>
+        </span>
+      </div>
     </footer>
   );
 }
