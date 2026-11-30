@@ -84,6 +84,10 @@ export function LandingFooter() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="https://aijet.cc/badge/badge_light.svg" alt="Featured on AI Jet" width="200" height="55" loading="lazy" decoding="async" />
         </a>
+        <a href="https://foundrlist.com/product/adoptimize?utm_source=badge&amp;utm_medium=embed" target="_blank" rel="noopener" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://foundrlist.com/api/badge/adoptimize" alt="Featured on FoundrList" width="150" height="48" />
+        </a>
       </div>
     </footer>
   );
