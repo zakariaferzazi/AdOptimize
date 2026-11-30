@@ -80,6 +80,10 @@ export function LandingFooter() {
           </a>
           <a href="https://mcpshelf.co/?utm_source=badge&utm_medium=referral" target="_blank" rel="noopener noreferrer" style={{ display: 'block', marginTop: -2, paddingTop: 0, fontSize: 7, fontWeight: 600, color: '#888', textDecoration: 'none', lineHeight: 1, letterSpacing: '0.02em' }} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">Launch your MCP</a>
         </span>
+        <a href="https://aijet.cc" target="_blank" rel="noopener" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://aijet.cc/badge/badge_light.svg" alt="Featured on AI Jet" width="200" height="55" loading="lazy" decoding="async" />
+        </a>
       </div>
     </footer>
   );
