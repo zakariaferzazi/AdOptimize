@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowRight, ChevronRight, ExternalLink } from 'lucide-react';
-import { BrandLogo } from '@/components/ui/brand-logo';
+import { MarketingFooter, MarketingHeader } from '@/components/marketing/marketing-chrome';
 import { BLOG_DISCLAIMER, BLOG_POSTS } from '@/lib/blog-data';
 import { PSEO_COMPARISONS } from '@/lib/comparison-data';
 import { absoluteUrl, buildPageMetadata, serializeJsonLd, SITE_NAME } from '@/lib/seo';
@@ -77,14 +77,7 @@ export default async function BlogPostPage({ params }: Props) {
     <div className="min-h-screen bg-[#F5F3FF] text-slate-900 font-sans">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
 
-      <header className="bg-[#2E1065] text-white px-6 py-4 border-b border-slate-800">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/" aria-label="AdOptimize home"><BrandLogo /></Link>
-          <Link href="/sign-up" className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs rounded-xl shadow-xs transition-colors">
-            Create free account
-          </Link>
-        </div>
-      </header>
+      <MarketingHeader ctaHref="/sign-up" ctaLabel="Create free account" />
 
       <div className="max-w-3xl mx-auto px-6 pt-6">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500">
@@ -169,6 +162,7 @@ export default async function BlogPostPage({ params }: Props) {
 
         {post.category === 'Comparison' && <p className="text-xs text-slate-500 leading-relaxed">{BLOG_DISCLAIMER}</p>}
       </main>
+      <MarketingFooter />
     </div>
   );
 }

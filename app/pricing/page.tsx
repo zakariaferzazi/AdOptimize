@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { BrandLogo } from '@/components/ui/brand-logo';
+import { MarketingFooter, MarketingHeader } from '@/components/marketing/marketing-chrome';
 import { PlanCta } from '@/components/billing/plan-cta';
 import { ProPlanFeatures } from '@/components/billing/pro-plan-features';
-import { absoluteUrl, buildPageMetadata, serializeJsonLd } from '@/lib/seo';
+import { absoluteUrl, buildPageMetadata, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/seo';
 import { FREE_PLAN_SUMMARY } from '@/lib/plans';
 import { LandingPrimaryCta } from '@/components/landing/session-cta';
 
@@ -48,10 +48,12 @@ const pricingFaqSchema = {
 
 const pricingSchema = {
   '@context': 'https://schema.org',
-  '@type': 'Product',
+  '@type': 'SoftwareApplication',
   name: 'AdOptimize',
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Web',
   description: 'Free Google Ads audits and Pro AI marketing agent with approval before supported changes are applied.',
-  brand: { '@type': 'Brand', name: 'AdOptimize' },
+  image: absoluteUrl(DEFAULT_OG_IMAGE),
   url: absoluteUrl('/pricing'),
   offers: [
     { '@type': 'Offer', name: 'Free — AI Ads Audit', price: '0', priceCurrency: 'USD', description: FREE_PLAN_SUMMARY, url: absoluteUrl('/tools/google-ads-audit') },
@@ -65,12 +67,7 @@ export default function PricingPage() {
     <div className="min-h-screen bg-[#F5F3FF] text-slate-900">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(pricingSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(pricingFaqSchema) }} />
-      <header className="bg-[#2E1065] text-white px-6 py-4 border-b border-slate-800">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/"><BrandLogo /></Link>
-          <Link href="/" className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs rounded-xl">Launch Live App</Link>
-        </div>
-      </header>
+      <MarketingHeader />
 
       <main className="max-w-5xl mx-auto px-6 py-16 space-y-12">
         <div className="space-y-3 text-center max-w-2xl mx-auto">
@@ -122,6 +119,7 @@ export default function PricingPage() {
           </p>
         </section>
       </main>
+      <MarketingFooter />
     </div>
   );
 }

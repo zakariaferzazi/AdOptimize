@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { ApprovalCard } from './product-preview';
 import { landing } from './landing-ui';
@@ -12,6 +13,10 @@ const blocks = [
       'Break results down by device, network or day',
       'See which search terms cost money without converting',
     ],
+    links: [
+      { href: '/features/google-ads-anomaly-detection', label: 'Google Ads anomaly detection' },
+      { href: '/features/negative-keyword-harvester', label: 'Negative keyword harvester' },
+    ],
     panel: 'investigation',
   },
   {
@@ -23,6 +28,9 @@ const blocks = [
       'Ad groups and keywords created together in one request',
       'Specify a paused launch when you want to review before spending',
     ],
+    links: [
+      { href: '/features/ai-budget-optimizer', label: 'AI budget optimizer' },
+    ],
     panel: 'build',
   },
   {
@@ -32,6 +40,10 @@ const blocks = [
     points: [
       'Change budgets, bidding, keywords and targeting from one conversation',
       'Each execution is recorded as succeeded, failed or unverified',
+    ],
+    links: [
+      { href: '/features/automated-ad-safeguards', label: 'Approval controls & safeguards' },
+      { href: '/features/audit-log-rollback-trail', label: 'Proposal & execution history' },
     ],
     panel: 'approval',
   },
@@ -120,6 +132,13 @@ export function FeatureBlocks() {
                   </li>
                 ))}
               </ul>
+              <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
+                {block.links.map((item) => (
+                  <Link key={item.href} href={item.href} className="text-sm font-semibold text-[#6D28D9] underline hover:text-[#2E1065]">
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
               {block.panel === 'approval' && (
                 <div className="mt-6">
                   <ul aria-label="Possible execution statuses" className="flex flex-wrap gap-2 text-xs font-semibold">

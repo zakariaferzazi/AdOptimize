@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowRight, ChevronRight, HelpCircle, ShieldCheck } from 'lucide-react';
 import { PSEO_COMPARISONS } from '@/lib/comparison-data';
-import { BrandLogo } from '@/components/ui/brand-logo';
+import { MarketingFooter, MarketingHeader } from '@/components/marketing/marketing-chrome';
 import { BLOG_DISCLAIMER, BLOG_POSTS } from '@/lib/blog-data';
 import { absoluteUrl, buildPageMetadata, serializeJsonLd } from '@/lib/seo';
 
@@ -97,20 +97,7 @@ export default async function ComparisonDetailPage({ params }: Props) {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
-      <header className="bg-[#2E1065] text-white px-6 py-4 border-b border-slate-800">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/">
-            <BrandLogo />
-          </Link>
-
-          <Link
-            href="/"
-            className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
-          >
-            Open App
-          </Link>
-        </div>
-      </header>
+      <MarketingHeader />
 
       {/* Breadcrumb */}
       <div className="max-w-4xl mx-auto px-6 pt-6">
@@ -239,6 +226,7 @@ export default async function ComparisonDetailPage({ params }: Props) {
           </div>
         </div>
       </main>
+      <MarketingFooter />
     </div>
   );
 }

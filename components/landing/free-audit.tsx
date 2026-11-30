@@ -31,6 +31,23 @@ export function FreeAudit() {
           <p className="mt-6 border-t border-[#DDD6FE] pt-5 text-xs leading-5 text-[#6B7280]">{FREE_PLAN_SUMMARY}</p>
         </div>
       </div>
+      <div className={`${landing.container} mt-12`}>
+        <figure className="overflow-hidden rounded-2xl border border-[#DDD6FE] bg-[#F5F3FF] p-3 sm:p-4 shadow-xs">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/assets/ai-ads-audit-report.png"
+            alt="AdOptimize AI Ads Audit report showing reporting period controls, spend, conversions, cost per conversion, ROAS, and prioritized Google Ads findings"
+            width={1053}
+            height={768}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-auto rounded-xl border border-slate-200"
+          />
+          <figcaption className="mt-3 text-center text-xs text-[#6B7280]">
+            Real AdOptimize AI Ads Audit interface: choose a reporting period, optional CPA/ROAS targets, and export findings as CSV.
+          </figcaption>
+        </figure>
+      </div>
     </section>
   );
 }

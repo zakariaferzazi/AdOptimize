@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { buildPageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { Lock, Database, Bot, CreditCard, Trash2, Mail, ShieldCheck } from 'lucide-react';
-import { BrandLogo } from '@/components/ui/brand-logo';
+import { MarketingFooter, MarketingHeader } from '@/components/marketing/marketing-chrome';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Privacy Policy - AdOptimize',
@@ -36,15 +36,7 @@ const categories = [
 export default function PrivacyPolicyPage() {
   return (
     <div className="min-h-screen bg-[#F5F3FF] text-slate-900 font-sans">
-      <header className="bg-[#2E1065] text-white px-6 py-4 border-b border-slate-800">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/"><BrandLogo /></Link>
-          <div className="flex items-center gap-3">
-            <Link href="/security" className="text-xs text-slate-300 hover:text-white hidden sm:inline-block">Security overview</Link>
-            <Link href="/" className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs rounded-xl">Launch App</Link>
-          </div>
-        </div>
-      </header>
+      <MarketingHeader />
 
       <main className="max-w-4xl mx-auto px-6 py-12 sm:py-16 space-y-10">
         <div className="space-y-4">
@@ -144,6 +136,7 @@ export default function PrivacyPolicyPage() {
           </section>
         </div>
       </main>
+      <MarketingFooter />
     </div>
   );
 }

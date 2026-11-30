@@ -3,7 +3,7 @@ import { buildPageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { ArrowRight, Layers, CheckCircle2 } from 'lucide-react';
 import { PSEO_SOLUTIONS } from '@/lib/pseo-data';
-import { BrandLogo } from '@/components/ui/brand-logo';
+import { MarketingFooter, MarketingHeader } from '@/components/marketing/marketing-chrome';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Google Ads Optimization Solutions by Industry - AdOptimize',
@@ -14,20 +14,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default function SolutionsDirectoryPage() {
   return (
     <div className="min-h-screen bg-[#F5F3FF] text-slate-900 font-sans">
-      <header className="bg-[#2E1065] text-white px-6 py-4 border-b border-slate-800">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/">
-            <BrandLogo />
-          </Link>
-
-          <Link
-            href="/"
-            className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
-          >
-            Launch App
-          </Link>
-        </div>
-      </header>
+      <MarketingHeader />
 
       <main className="max-w-5xl mx-auto px-6 py-16 space-y-12">
         <div className="text-center space-y-3 max-w-2xl mx-auto">
@@ -87,6 +74,7 @@ export default function SolutionsDirectoryPage() {
           ))}
         </div>
       </main>
+      <MarketingFooter />
     </div>
   );
 }

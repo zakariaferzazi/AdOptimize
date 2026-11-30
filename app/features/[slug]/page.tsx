@@ -2,16 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PSEO_FEATURES } from '@/lib/pseo-data';
-import { buildPageMetadata } from '@/lib/seo';
+import { absoluteUrl, buildPageMetadata, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_NAME } from '@/lib/seo';
+import { FREE_PLAN_SUMMARY } from '@/lib/plans';
 import {
-  ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  ShieldCheck,
-  Zap,
   HelpCircle,
 } from 'lucide-react';
-import { BrandLogo } from '@/components/ui/brand-logo';
+import { MarketingFooter, MarketingHeader } from '@/components/marketing/marketing-chrome';
 
 interface FeaturePageProps {
   params: Promise<{ slug: string }>;
@@ -28,8 +26,12 @@ export async function generateMetadata({ params }: FeaturePageProps): Promise<Me
   const feature = PSEO_FEATURES.find((f) => f.slug === slug);
   if (!feature) return { title: 'Feature Not Found - AdOptimize' };
 
+  const title = feature.metaTitle.includes(SITE_NAME)
+    ? feature.metaTitle
+    : `${feature.metaTitle} | ${SITE_NAME}`;
+
   return buildPageMetadata({
-    title: `${feature.metaTitle} | AdOptimize`,
+    title,
     description: feature.metaDescription,
     path: `/features/${feature.slug}`,
     type: 'article',
@@ -44,49 +46,44 @@ export default async function FeatureDetailPage({ params }: FeaturePageProps) {
     notFound();
   }
 
+  const featureUrl = absoluteUrl(`/features/${feature.slug}`);
+
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: `AdOptimize ${feature.title}`,
-    applicationCategory: 'BusinessApplication',
-    operatingSystem: 'Web',
-    offers: [
-      { '@type': 'Offer', name: 'Pro Monthly', price: '29', priceCurrency: 'USD' },
-      { '@type': 'Offer', name: 'Pro Yearly', price: '99', priceCurrency: 'USD' },
+    '@graph': [
+      {
+        '@type': 'SoftwareApplication',
+        name: `AdOptimize ${feature.title}`,
+        url: featureUrl,
+        image: absoluteUrl(DEFAULT_OG_IMAGE),
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Web',
+        offers: [
+          { '@type': 'Offer', name: 'Free — AI Ads Audit', price: '0', priceCurrency: 'USD', description: FREE_PLAN_SUMMARY, url: absoluteUrl('/tools/google-ads-audit') },
+          { '@type': 'Offer', name: 'Pro Monthly', price: '29.00', priceCurrency: 'USD', availability: 'https://schema.org/InStock', url: absoluteUrl('/pricing') },
+          { '@type': 'Offer', name: 'Pro Yearly', price: '99.00', priceCurrency: 'USD', availability: 'https://schema.org/InStock', url: absoluteUrl('/pricing') },
+        ],
+        description: feature.metaDescription,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+          { '@type': 'ListItem', position: 2, name: 'Features', item: absoluteUrl('/features') },
+          { '@type': 'ListItem', position: 3, name: feature.title, item: featureUrl },
+        ],
+      },
     ],
-    description: feature.metaDescription,
   };
 
   return (
     <div className="min-h-screen bg-[#F5F3FF] text-slate-900 font-sans">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
-      {/* Top Header */}
-      <header className="bg-[#2E1065] text-white px-6 py-4 border-b border-slate-800">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/">
-            <BrandLogo />
-          </Link>
-
-          <div className="flex items-center gap-4">
-            <Link
-              href="/features"
-              className="text-xs text-slate-400 hover:text-white transition-colors"
-            >
-              All Features
-            </Link>
-            <Link
-              href="/dashboard"
-              className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
-            >
-              Open Live App
-            </Link>
-          </div>
-        </div>
-      </header>
+      <MarketingHeader />
 
       {/* Breadcrumbs */}
       <div className="max-w-5xl mx-auto px-6 pt-6">
@@ -120,11 +117,11 @@ export default async function FeatureDetailPage({ params }: FeaturePageProps) {
 
           <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
             <Link
-              href="/dashboard"
+              href="/sign-up?next=/audit"
               className="px-6 py-3 bg-[#2E1065] hover:bg-black text-white text-sm font-bold rounded-xl shadow-md transition-all flex items-center gap-2"
             >
-              <span>Launch {feature.title}</span>
-              <ArrowRight className="w-4 h-4 text-[#6D28D9]" />
+              <span>Start Free Audit</span>
+              <ArrowRight className="w-4 h-4 text-[#FBBF24]" />
             </Link>
             <Link
               href="/pricing"
@@ -213,6 +210,7 @@ export default async function FeatureDetailPage({ params }: FeaturePageProps) {
           </div>
         </div>
       </main>
+      <MarketingFooter />
     </div>
   );
 }

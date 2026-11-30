@@ -7,9 +7,20 @@ vi.mock('@/lib/firebase', () => {
   throw new Error('The Firebase client must not initialize during public-page rendering.');
 });
 
+const capturedScripts: Array<Record<string, unknown>> = [];
+vi.mock('next/script', () => ({
+  default: (props: Record<string, unknown>) => {
+    capturedScripts.push(props);
+    return null;
+  },
+}));
+
 import RootLayout from '@/app/layout';
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  capturedScripts.length = 0;
+});
 
 it('server-renders public pages without loading the Firebase-dependent session bridge', () => {
   vi.stubGlobal('React', React);
@@ -19,27 +30,23 @@ it('server-renders public pages without loading the Firebase-dependent session b
   expect(html).toContain('<main>Public page content</main>');
 });
 
-it('initializes one Google Tag Manager container in the shared document head', () => {
+it('loads one Google Tag Manager container via next/script with afterInteractive strategy', () => {
   vi.stubGlobal('React', React);
-  const html = renderToString(React.createElement(RootLayout, null, 'Page'));
-  const head = html.match(/<head>([\s\S]*?)<\/head>/)?.[1];
-  const scripts = head?.match(/<script>([\s\S]*?)<\/script>/g) ?? [];
-  expect(scripts).toHaveLength(1);
-  const script = scripts[0];
-  if (!script) throw new Error('Missing Google Tag Manager bootstrap');
-  const source = script.replace(/^<script>|<\/script>$/g, '');
-  const inserted: { async?: boolean; src?: string }[] = [];
+  renderToString(React.createElement(RootLayout, null, 'Page'));
+  const gtmInit = capturedScripts.find((item) => item.id === 'gtm-init');
+  const gtmScript = capturedScripts.find((item) => item.id === 'gtm-script');
+  expect(gtmInit).toBeDefined();
+  expect(gtmScript).toMatchObject({
+    src: 'https://www.googletagmanager.com/gtm.js?id=GTM-NQLGH9WS',
+    strategy: 'afterInteractive',
+  });
+  expect(gtmInit?.strategy).toBe('afterInteractive');
+
+  const source = (gtmInit?.dangerouslySetInnerHTML as { __html?: string } | undefined)?.__html ?? '';
   const dataLayer: unknown[] = [{ existing: true }];
-  const context = {
-    dataLayer,
-    document: {
-      createElement: () => ({}),
-      getElementsByTagName: () => [{ parentNode: { insertBefore: (script: object) => inserted.push(script) } }],
-    },
-  };
+  const context = { dataLayer };
   runInNewContext(source, { ...context, window: context });
 
-  expect(inserted).toEqual([{ async: true, src: 'https://www.googletagmanager.com/gtm.js?id=GTM-NQLGH9WS' }]);
   expect(dataLayer).toHaveLength(3);
   expect(Array.from(dataLayer[1] as ArrayLike<unknown>)[0]).toBe('js');
   expect(dataLayer[2]).toMatchObject({ event: 'gtm.js', 'gtm.start': expect.any(Number) });

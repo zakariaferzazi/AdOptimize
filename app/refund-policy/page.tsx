@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { buildPageMetadata } from '@/lib/seo';
 import Link from 'next/link';
 import { CreditCard, ExternalLink } from 'lucide-react';
-import { BrandLogo } from '@/components/ui/brand-logo';
+import { MarketingFooter, MarketingHeader } from '@/components/marketing/marketing-chrome';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Billing, Cancellation & Refund Policy - AdOptimize',
@@ -13,14 +13,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default function RefundPolicyPage() {
   return (
     <div className="min-h-screen bg-[#F5F3FF] text-slate-900">
-      <header className="bg-[#2E1065] text-white px-6 py-4 border-b border-slate-800">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/"><BrandLogo /></Link>
-          <Link href="/" className="px-4 py-2 bg-[#6D28D9] text-white font-bold text-xs rounded-xl shadow-xs">
-            Back to App
-          </Link>
-        </div>
-      </header>
+      <MarketingHeader />
 
       <main className="max-w-3xl mx-auto px-6 py-16 space-y-6">
         <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Billing, Cancellation &amp; Refund Policy</h1>
@@ -60,6 +53,7 @@ export default function RefundPolicyPage() {
           </section>
         </div>
       </main>
+      <MarketingFooter />
     </div>
   );
 }

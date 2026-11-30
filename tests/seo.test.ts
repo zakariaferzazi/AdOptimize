@@ -3,12 +3,21 @@ import { join } from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  notFound: () => { throw new Error('NEXT_NOT_FOUND'); },
+}));
 import sitemap from '@/app/sitemap';
 import robots from '@/app/robots';
 import { BLOG_POSTS } from '@/lib/blog-data';
 import { PSEO_COMPARISONS } from '@/lib/comparison-data';
 import { buildLlmsTxt } from '@/lib/llms';
-import { buildGlobalSchema, buildPageMetadata, PRIVATE_ROUTES } from '@/lib/seo';
+import { buildGlobalSchema, buildPageMetadata, FOUNDER_NAME, FOUNDER_SOCIAL_X, PRIVATE_ROUTES, WORKSPACE_PRIVATE_ROUTES } from '@/lib/seo';
+import { PSEO_FEATURES } from '@/lib/pseo-data';
+import FeaturesPage from '@/app/features/page';
+import FeatureDetailPage, { generateMetadata as featureMetadata } from '@/app/features/[slug]/page';
+import PricingPage from '@/app/pricing/page';
 import ComparisonDetailPage, { generateStaticParams as comparisonParams } from '@/app/compare/[slug]/page';
 import BlogPostPage, { generateStaticParams as blogParams } from '@/app/blog/[slug]/page';
 import ToolDetailPage, { generateMetadata as toolMetadata } from '@/app/tools/[slug]/page';
@@ -28,10 +37,12 @@ describe('search indexing', () => {
     expect(urls.every((url) => url.startsWith('https://adoptimize.app'))).toBe(true);
   });
 
-  it('keeps private routes and API paths out of crawling and points to the sitemap', () => {
+  it('keeps workspace routes and API paths out of crawling while allowing auth routes to expose noindex', () => {
     const rules = robots();
     const disallow = rules.rules && 'disallow' in rules.rules ? rules.rules.disallow : [];
-    expect(disallow).toEqual(expect.arrayContaining(['/api/', ...PRIVATE_ROUTES]));
+    expect(disallow).toEqual(expect.arrayContaining(['/api/', ...WORKSPACE_PRIVATE_ROUTES]));
+    expect(disallow).not.toContain('/sign-in');
+    expect(disallow).not.toContain('/sign-up');
     expect(rules.sitemap).toBe('https://adoptimize.app/sitemap.xml');
   });
 
@@ -97,9 +108,34 @@ describe('answer engine (GEO) content', () => {
 });
 
 describe('structured data and content', () => {
-  it('publishes no aggregate rating or unverifiable social profile', () => {
+  it('publishes no aggregate rating and includes only the verified founder social profile', () => {
     const schema = JSON.stringify(buildGlobalSchema());
-    expect(schema).not.toMatch(/aggregateRating|ratingValue|sameAs/);
+    expect(schema).not.toMatch(/aggregateRating|ratingValue/);
+    expect(schema).toContain(FOUNDER_NAME);
+    expect(schema).toContain(FOUNDER_SOCIAL_X);
+  });
+
+  it('links all feature detail pages from /features, avoids duplicate brand title suffixes, and includes BreadcrumbList markup', async () => {
+    vi.stubGlobal('React', React);
+    const featuresHtml = renderToStaticMarkup(React.createElement(FeaturesPage));
+    for (const feature of PSEO_FEATURES) {
+      expect(featuresHtml).toContain(`href="/features/${feature.slug}"`);
+      const meta = await featureMetadata({ params: Promise.resolve({ slug: feature.slug }) });
+      expect(String(meta.title)).not.toMatch(/AdOptimize.*AdOptimize/);
+      const detailHtml = renderToStaticMarkup(await FeatureDetailPage({ params: Promise.resolve({ slug: feature.slug }) }));
+      expect(detailHtml).toContain('BreadcrumbList');
+      expect(detailHtml).not.toContain('href="/dashboard"');
+    }
+  });
+
+  it('uses SoftwareApplication structured data with image and accurate plan pricing on /pricing', () => {
+    vi.stubGlobal('React', React);
+    const pricingHtml = renderToStaticMarkup(React.createElement(PricingPage));
+    expect(pricingHtml).toContain('"@type":"SoftwareApplication"');
+    expect(pricingHtml).toContain('auth_panel.png');
+    expect(pricingHtml).toContain('"price":"0"');
+    expect(pricingHtml).toContain('"price":"29.00"');
+    expect(pricingHtml).toContain('"price":"99.00"');
   });
 
   it('does not ship any aggregate rating markup from app routes', () => {

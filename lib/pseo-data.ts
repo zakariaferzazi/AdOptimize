@@ -79,7 +79,7 @@ export const PSEO_TOOLS: PSEOTool[] = [
   {
     slug: 'negative-keywords-finder',
     title: 'Negative Keywords Finder',
-    metaTitle: 'Negative Keywords Finder - Stop Paying for Irrelevant Google Clicks',
+    metaTitle: 'Google Ads Negative Keywords Finder | AdOptimize',
     metaDescription: 'Review non-converting queries with a free Google Ads audit. Pro can turn relevant findings into approved negative-keyword updates.',
     targetKeyword: 'negative keywords finder',
     searchVolumeEstimate: '14,800 / mo',
@@ -115,7 +115,7 @@ export const PSEO_TOOLS: PSEOTool[] = [
   {
     slug: 'cpa-calculator',
     title: 'Google Ads CPA Calculator',
-    metaTitle: 'Google Ads CPA Calculator - Calculate & Lower Cost Per Acquisition',
+    metaTitle: 'Google Ads CPA Calculator | AdOptimize',
     metaDescription: 'Calculate target CPA, blended cost per conversion, and break-even acquisition cost for Google Ads. Free interactive calculator.',
     targetKeyword: 'Google Ads CPA calculator',
     searchVolumeEstimate: '12,200 / mo',
@@ -151,7 +151,7 @@ export const PSEO_TOOLS: PSEOTool[] = [
   {
     slug: 'roas-calculator',
     title: 'Target ROAS Calculator',
-    metaTitle: 'Target ROAS Calculator for Google Ads - Return on Ad Spend Tool',
+    metaTitle: 'Google Ads Target ROAS Calculator | AdOptimize',
     metaDescription: 'Calculate Target ROAS, break-even ROAS, and profit multiplier for Google Ads and Performance Max campaigns. Free interactive formula.',
     targetKeyword: 'ROAS calculator Google Ads',
     searchVolumeEstimate: '9,900 / mo',
@@ -459,7 +459,7 @@ export const PSEO_FEATURES: PSEOFeature[] = [
   {
     slug: 'google-ads-anomaly-detection',
     title: 'Google Ads Anomaly Detection',
-    metaTitle: 'Google Ads Anomaly Detection - Detect Runaway CPA Spikes Early',
+    metaTitle: 'Google Ads Anomaly Detection',
     metaDescription: 'Detect CPA spikes, sudden conversion drops, and budget exhaustion in your Google Ads account before they drain ad spend.',
     targetKeyword: 'Google Ads anomaly detection',
     headline: 'Google Ads Performance Analysis',
@@ -499,7 +499,7 @@ export const PSEO_FEATURES: PSEOFeature[] = [
   {
     slug: 'ai-budget-optimizer',
     title: 'AI Budget Optimizer',
-    metaTitle: 'AI Google Ads Budget Optimizer - Scale High-ROAS Campaigns',
+    metaTitle: 'AI Google Ads Budget Optimizer',
     metaDescription: 'Prepare budget reallocation proposals from low-performing ad groups to high-converting search campaigns with unmet demand.',
     targetKeyword: 'AI Google Ads budget optimizer',
     headline: 'Approval-Controlled Google Ads Budget & Bid Optimizer',
@@ -539,7 +539,7 @@ export const PSEO_FEATURES: PSEOFeature[] = [
   {
     slug: 'negative-keyword-harvester',
     title: 'Negative Keyword Harvester',
-    metaTitle: 'Google Ads Negative Keyword Harvester - Stop Click Bleeds',
+    metaTitle: 'Google Ads Negative Keyword Harvester',
     metaDescription: 'Review irrelevant search queries in your Google Ads account and prepare negative-keyword changes for approval.',
     targetKeyword: 'Google Ads negative keyword tool',
     headline: 'Negative Keyword Analysis for Google Ads',
@@ -575,7 +575,7 @@ export const PSEO_FEATURES: PSEOFeature[] = [
   {
     slug: 'automated-ad-safeguards',
     title: 'Approval-Controlled Google Ads Changes',
-    metaTitle: 'Google Ads Change Controls & Approval History | AdOptimize',
+    metaTitle: 'Google Ads Change Controls & Approval History',
     metaDescription: 'Review Google Ads performance and prepare supported budget or status changes for approval.',
     targetKeyword: 'Google Ads approval workflow',
     headline: 'Google Ads Change Controls and Approval History',
@@ -611,7 +611,7 @@ export const PSEO_FEATURES: PSEOFeature[] = [
   {
     slug: 'audit-log-rollback-trail',
     title: 'Proposal and Execution History',
-    metaTitle: 'Google Ads Proposal and Execution History | AdOptimize',
+    metaTitle: 'Google Ads Proposal and Execution History',
     metaDescription: 'History of supported AI proposals, approvals, and Google Ads execution outcomes.',
     targetKeyword: 'Google Ads change history audit log',
     headline: 'Proposal and Execution History',

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { buildPageMetadata } from '@/lib/seo';
+import { buildPageMetadata, serializeJsonLd } from '@/lib/seo';
 import Link from 'next/link';
 import { HelpCircle, ArrowRight } from 'lucide-react';
-import { BrandLogo } from '@/components/ui/brand-logo';
+import { MarketingFooter, MarketingHeader } from '@/components/marketing/marketing-chrome';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Frequently Asked Questions - AdOptimize',
@@ -78,16 +78,8 @@ export default function FaqPage() {
 
   return (
     <div className="min-h-screen bg-[#F5F3FF] text-slate-900">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdFaq) }} />
-      <header className="bg-[#2E1065] text-white px-6 py-4 border-b border-slate-800">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/"><BrandLogo /></Link>
-          <div className="flex items-center gap-4 text-xs font-semibold">
-            <Link href="/solutions" className="text-slate-300 hover:text-white">Solutions Hub</Link>
-            <Link href="/" className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold rounded-xl">Open Workspace</Link>
-          </div>
-        </div>
-      </header>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLdFaq) }} />
+      <MarketingHeader />
 
       <main className="max-w-3xl mx-auto px-6 py-16 space-y-8">
         <div className="space-y-3">
@@ -118,6 +110,7 @@ export default function FaqPage() {
           </Link>
         </div>
       </main>
+      <MarketingFooter />
     </div>
   );
 }

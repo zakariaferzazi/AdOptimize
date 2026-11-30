@@ -8,7 +8,9 @@ const columns = [
     title: 'Product',
     links: [
       { href: '/tools/google-ads-audit', label: 'Free Google Ads audit' },
+      { href: '/tools', label: 'Free PPC tools' },
       { href: '/features', label: 'Features' },
+      { href: '/solutions', label: 'Solutions' },
       { href: '/pricing', label: 'Pricing' },
       { href: '/faq', label: 'FAQ' },
       { href: '/compare', label: 'Comparisons' },
@@ -45,6 +47,12 @@ export function LandingFooter() {
             <span className="font-bold tracking-tight text-[#2E1065]">Ad<span className="text-[#6D28D9]">Optimize</span></span>
           </Link>
           <p className="mt-4 max-w-xs text-sm leading-6 text-[#6B7280]">AI agent for Google Ads.</p>
+          <p className="mt-3 text-xs text-[#6B7280]">
+            Founded by Zakaria Ferzazi ·{' '}
+            <a href="https://x.com/ZFXeroinX" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#5B21B6] hover:underline">
+              X (@ZFXeroinX)
+            </a>
+          </p>
         </div>
         {columns.map((column) => (
           <nav key={column.title} aria-label={`${column.title} links`}>
@@ -71,12 +79,12 @@ export function LandingFooter() {
         <a href="https://openhunts.com" target="_blank" rel="noopener noreferrer" title="OpenHunts Club" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
           {/* Keep the original image URL for OpenHunts verification. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img alt="OpenHunts Club Member" height="105" src="https://cdn.openhunts.com/badges/club.webp" style={{ width: 195, height: 'auto' }} width="486" />
+          <img alt="OpenHunts Club Member" height="105" src="https://cdn.openhunts.com/badges/club.webp" style={{ width: 195, height: 'auto' }} width="486" loading="lazy" decoding="async" />
         </a>
         <span style={{ display: 'inline-block', textAlign: 'center', fontFamily: 'system-ui, sans-serif', lineHeight: 1 }}>
           <a href="https://tools.launchllama.co/products/adoptimize" target="_blank" rel="noopener noreferrer" style={{ display: 'block', lineHeight: 0 }} className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="https://tools.launchllama.co/featured-badge.png?v=2" alt="Launch Llama Tools" width="200" height="52" style={{ display: 'block', border: 0 }} />
+            <img src="https://tools.launchllama.co/featured-badge.png?v=2" alt="Launch Llama Tools" width="200" height="52" style={{ display: 'block', border: 0 }} loading="lazy" decoding="async" />
           </a>
           <a href="https://mcpshelf.co/?utm_source=badge&utm_medium=referral" target="_blank" rel="noopener noreferrer" style={{ display: 'block', marginTop: -2, paddingTop: 0, fontSize: 7, fontWeight: 600, color: '#888', textDecoration: 'none', lineHeight: 1, letterSpacing: '0.02em' }} className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">Launch your MCP</a>
         </span>
@@ -86,7 +94,7 @@ export function LandingFooter() {
         </a>
         <a href="https://foundrlist.com/product/adoptimize?utm_source=badge&amp;utm_medium=embed" target="_blank" rel="noopener" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="https://foundrlist.com/api/badge/adoptimize" alt="Featured on FoundrList" width="150" height="48" />
+          <img src="https://foundrlist.com/api/badge/adoptimize" alt="Featured on FoundrList" width="150" height="48" loading="lazy" decoding="async" />
         </a>
       </div>
     </footer>

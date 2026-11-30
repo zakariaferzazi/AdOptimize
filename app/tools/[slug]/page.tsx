@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { ArrowRight, CheckCircle2, ShieldCheck, HelpCircle, ChevronRight } from 'lucide-react';
 import { PSEO_TOOLS } from '@/lib/pseo-data';
 import { ToolInteractiveWidget } from './tool-widget';
-import { BrandLogo } from '@/components/ui/brand-logo';
+import { MarketingFooter, MarketingHeader } from '@/components/marketing/marketing-chrome';
 import { absoluteUrl, buildPageMetadata, serializeJsonLd } from '@/lib/seo';
 import { FREE_PLAN_SUMMARY } from '@/lib/plans';
 import { LandingPrimaryCta } from '@/components/landing/session-cta';
@@ -101,20 +101,7 @@ export default async function ToolDetailPage({ params }: Props) {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
-      <header className="bg-[#2E1065] text-white px-6 py-4 border-b border-slate-800">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/">
-            <BrandLogo />
-          </Link>
-
-          <Link
-            href="/"
-            className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
-          >
-            Launch Full App
-          </Link>
-        </div>
-      </header>
+      <MarketingHeader />
 
       {/* Breadcrumbs */}
       <div className="max-w-4xl mx-auto px-6 pt-6">
@@ -155,6 +142,23 @@ export default async function ToolDetailPage({ params }: Props) {
             </ol>
             <p className="text-xs leading-5 text-slate-500">The audit uses rules-based diagnostics from your connected account. It cannot scan private ad performance from a domain or customer ID alone. No savings or performance outcome is guaranteed.</p>
             <LandingPrimaryCta className="w-full sm:w-auto" />
+            {tool.slug === 'google-ads-audit' && (
+              <figure className="pt-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/assets/ai-ads-audit-report.png"
+                  alt="AdOptimize AI Ads Audit report showing date range, optional CPA and ROAS targets, spend, conversions, and prioritized review findings"
+                  width={1053}
+                  height={768}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-auto rounded-xl border border-slate-200"
+                />
+                <figcaption className="mt-2 text-xs text-slate-500">
+                  Real AdOptimize AI Ads Audit report view with reporting period controls, summary metrics, prioritized findings, and CSV export.
+                </figcaption>
+              </figure>
+            )}
           </section>
         ) : <ToolInteractiveWidget tool={tool} />}
 
@@ -226,6 +230,7 @@ export default async function ToolDetailPage({ params }: Props) {
           </div>
         </div>
       </main>
+      <MarketingFooter />
     </div>
   );
 }

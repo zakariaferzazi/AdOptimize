@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { buildPageMetadata } from '@/lib/seo';
+import { buildPageMetadata, FOUNDER_NAME, FOUNDER_SOCIAL_X } from '@/lib/seo';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { BrandLogo } from '@/components/ui/brand-logo';
+import { MarketingFooter, MarketingHeader } from '@/components/marketing/marketing-chrome';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'About Us - AdOptimize | Mission & Background',
@@ -13,20 +13,7 @@ export const metadata: Metadata = buildPageMetadata({
 export default function AboutPage() {
   return (
     <div className="min-h-screen bg-[#F5F3FF] text-slate-900">
-      <header className="bg-[#2E1065] text-white px-6 py-4 border-b border-slate-800">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/">
-            <BrandLogo />
-          </Link>
-
-          <Link
-            href="/"
-            className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
-          >
-            Launch App
-          </Link>
-        </div>
-      </header>
+      <MarketingHeader />
 
       <main className="max-w-3xl mx-auto px-6 py-16 space-y-8">
         <div className="space-y-3">
@@ -50,18 +37,29 @@ export default function AboutPage() {
             AdOptimize is designed for in-house marketers, freelancers, and agencies who want help understanding campaign, keyword, search-term, conversion, and bidding data—and, with approval, applying supported account changes. Start with the Free AI Ads Audit plan: five read-only Google Ads audits per calendar month (UTC). Pro Monthly and Pro Yearly unlock the dashboard, campaign workspace, AI Marketing Agent and advanced management features.
           </p>
           <p>The agent can explain account performance, create supported Search or App campaigns, and prepare changes to budgets, bidding, status, dates, networks, locations, keywords, negatives, tracking, and conversion goals. Results are not guaranteed, and users review and approve each proposed change before it is executed in Google Ads.</p>
+          <div className="border-t border-slate-100 pt-4">
+            <h2 className="text-base font-bold text-slate-900">Founder</h2>
+            <p className="mt-1">
+              AdOptimize is founded by <span className="font-semibold text-slate-900">{FOUNDER_NAME}</span>. Follow updates on{' '}
+              <a href={FOUNDER_SOCIAL_X} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#5B21B6] underline">
+                X (@ZFXeroinX)
+              </a>
+              .
+            </p>
+          </div>
         </div>
 
         <div className="text-center pt-4">
           <Link
-            href="/"
+            href="/sign-up?next=/audit"
             className="inline-flex items-center gap-2 px-6 py-3 bg-[#2E1065] text-[#FBBF24] font-bold text-xs rounded-xl shadow-lg hover:bg-slate-900 transition-colors"
           >
-            <span>Experience AdOptimize Live</span>
+            <span>Start with a Free Google Ads Audit</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </main>
+      <MarketingFooter />
     </div>
   );
 }
