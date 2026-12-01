@@ -134,6 +134,12 @@ the top 200 by spend, with explicit coverage notes. Table search, current-status
 filters and sorting also control the clean campaign CSV and printable report.
 Missing CPA/ROAS stays unavailable rather than becoming a misleading zero.
 
+Dashboard custom date ranges also read the exact inclusive dates and equally
+long preceding period from Google Ads (up to 366 days, account time zone),
+instead of slicing recent cached history. KPIs, the chart and spend use these
+results; distribution and top-element sections remain labeled as last-sync
+data. Preset ranges and other pages are unchanged.
+
 Activity is a read-only AdOptimize history, not Google's complete change log.
 AI proposal, approval, cancellation and execution events are loaded from D1,
 scoped by verified user and server-bound account before pagination. Load older

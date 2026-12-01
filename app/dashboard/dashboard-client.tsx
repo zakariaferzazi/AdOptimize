@@ -53,6 +53,8 @@ const METRIC_ICONS: Record<KpiMetricId, React.ComponentType<{ className?: string
 
 import { withAdOptimize } from '@/components/providers/with-adoptimize';
 import { getCleanInitialState } from '@/lib/data-provider';
+import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import type { DashboardDateRangeReport } from '@/lib/google-ads/dashboard-report';
 
 export const DashboardClientView = withAdOptimize(function DashboardClientViewInner({ hasProAccess = true }: { hasProAccess?: boolean }) {
   const {
@@ -137,6 +139,52 @@ export const DashboardClientView = withAdOptimize(function DashboardClientViewIn
     }
     return '';
   });
+  const [appliedCustomRange, setAppliedCustomRange] = useState(() => ({
+    startDate: customStartDate, endDate: customEndDate,
+  }));
+  const [customResult, setCustomResult] = useState<{
+    key: string; report?: DashboardDateRangeReport; error?: string;
+  } | null>(null);
+  const [customRetry, setCustomRetry] = useState(0);
+  const isAccountConnected = Boolean(
+    account.isConnected && account.clientCustomerId && account.clientCustomerId !== 'Not Connected'
+  );
+  const needsCustomReport = dateRange === 'CUSTOM' && isAccountConnected && hasProAccess;
+  const customRequestKey = JSON.stringify([
+    user?.uid, account.clientCustomerId, selectedCampaignId,
+    appliedCustomRange.startDate, appliedCustomRange.endDate, lastSyncTimestamp, customRetry,
+  ]);
+  const customReport = needsCustomReport && customResult?.key === customRequestKey ? customResult.report : undefined;
+  const customError = needsCustomReport && customResult?.key === customRequestKey ? customResult.error : undefined;
+
+  useEffect(() => {
+    if (!needsCustomReport || authLoading || isInitialLoading) return;
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const response = await authenticatedFetch('/api/google-ads/report', {
+          method: 'POST', signal: controller.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            view: 'dashboard', ...appliedCustomRange,
+            ...(selectedCampaignId === 'ALL' ? {} : { campaignId: selectedCampaignId.replace(/^camp-live-/, '') }),
+          }),
+        });
+        const data: { report?: DashboardDateRangeReport; error?: string } = await response.json();
+        if (!response.ok || !data.report) throw new Error(data.error || 'Google Ads returned no date-range data.');
+        if (!controller.signal.aborted) setCustomResult({ key: customRequestKey, report: data.report });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        console.error('[Dashboard] Date-range request failed:', error);
+        setCustomResult({
+          key: customRequestKey,
+          error: error instanceof Error ? error.message : 'The selected date range could not be loaded.',
+        });
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [needsCustomReport, authLoading, isInitialLoading, customRequestKey, appliedCustomRange, selectedCampaignId]);
 
   const handleSelectCampaign = (id: string) => {
     setSelectedCampaignId(id);
@@ -149,6 +197,11 @@ export const DashboardClientView = withAdOptimize(function DashboardClientViewIn
   };
 
   const handleSelectDateRange = (range: DateRangePeriod) => {
+    if (range === 'CUSTOM') {
+      setShowDateDropdown(true);
+      setShowCustomPicker(true);
+      return;
+    }
     setDateRange(range);
     setShowDateDropdown(false);
     setShowCustomPicker(false);
@@ -199,8 +252,13 @@ export const DashboardClientView = withAdOptimize(function DashboardClientViewIn
 
   // Compute live current & previous period metrics
   const { current: currentMetrics, previous: previousMetrics, periodLabel } = useMemo(() => {
+    if (customReport) return {
+      current: customReport.current,
+      previous: customReport.previous,
+      periodLabel: `vs. ${customReport.previousRange.startDate} to ${customReport.previousRange.endDate}`,
+    };
     return calculateCampaignsMetrics(filteredCampaigns, dateRange, customDays);
-  }, [filteredCampaigns, dateRange, customDays]);
+  }, [filteredCampaigns, dateRange, customDays, customReport]);
 
   // Build card data for all 10 metrics with deltas
   const allCardData = useMemo(() => {
@@ -241,7 +299,7 @@ export const DashboardClientView = withAdOptimize(function DashboardClientViewIn
       case 'LAST_MONTH':
         return 'Last Month';
       case 'CUSTOM':
-        return `Custom (${customDays}d)`;
+        return `${appliedCustomRange.startDate} to ${appliedCustomRange.endDate}`;
       case 'ALL_TIME':
         return 'All Time';
       default:
@@ -251,11 +309,17 @@ export const DashboardClientView = withAdOptimize(function DashboardClientViewIn
 
   const handleApplyCustomDates = () => {
     if (customStartDate && customEndDate) {
-      const start = new Date(customStartDate + 'T00:00:00');
-      const end = new Date(customEndDate + 'T00:00:00');
-      const diffMs = Math.abs(end.getTime() - start.getTime());
-      const diffDays = Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)) + 1);
+      if (customStartDate > customEndDate) {
+        showToast('Start date must not be after end date.');
+        return;
+      }
+      const diffDays = (Date.parse(customEndDate) - Date.parse(customStartDate)) / 86_400_000 + 1;
+      if (!Number.isFinite(diffDays) || diffDays < 1 || diffDays > 366) {
+        showToast('Choose a valid date range of 366 days or fewer.');
+        return;
+      }
       setCustomDays(diffDays);
+      setAppliedCustomRange({ startDate: customStartDate, endDate: customEndDate });
       setDateRange('CUSTOM');
       setShowCustomPicker(false);
       setShowDateDropdown(false);
@@ -269,12 +333,6 @@ export const DashboardClientView = withAdOptimize(function DashboardClientViewIn
       }
     }
   };
-
-  const isAccountConnected = Boolean(
-    account.isConnected && account.clientCustomerId && account.clientCustomerId !== 'Not Connected'
-  );
-
-
 
   // Loading skeleton active during auth or initial profile hydration
   const isDataStillLoading = isInitialLoading || authLoading;
@@ -390,6 +448,7 @@ export const DashboardClientView = withAdOptimize(function DashboardClientViewIn
                             <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Start Date</label>
                             <input
                               type="date"
+                              aria-label="Start Date"
                               value={customStartDate}
                               onChange={(e) => setCustomStartDate(e.target.value)}
                               className="w-full px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs"
@@ -399,6 +458,8 @@ export const DashboardClientView = withAdOptimize(function DashboardClientViewIn
                             <label className="block text-[10px] font-bold text-slate-500 mb-0.5">End Date</label>
                             <input
                               type="date"
+                              aria-label="End Date"
+                              min={customStartDate || undefined}
                               value={customEndDate}
                               onChange={(e) => setCustomEndDate(e.target.value)}
                               className="w-full px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs"
@@ -407,7 +468,7 @@ export const DashboardClientView = withAdOptimize(function DashboardClientViewIn
                           <button
                             type="button"
                             onClick={handleApplyCustomDates}
-                            disabled={!customStartDate || !customEndDate}
+                            disabled={!customStartDate || !customEndDate || customStartDate > customEndDate}
                             className="w-full py-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-bold rounded-lg text-xs transition-colors cursor-pointer"
                           >
                             Apply Range
@@ -439,6 +500,19 @@ export const DashboardClientView = withAdOptimize(function DashboardClientViewIn
           </div>
         </div>
 
+        {needsCustomReport && !customReport ? (
+          customError ? (
+            <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">
+              {customError}
+              <button type="button" onClick={() => setCustomRetry((value) => value + 1)} className="ml-3 font-semibold underline">Try again</button>
+            </div>
+          ) : (
+            <div role="status" className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+              Loading selected dates from Google Ads...
+            </div>
+          )
+        ) : (
+        <>
         {/* 1. Customizable KPI Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
           {activeKpis.map((kpiId) => {
@@ -470,6 +544,7 @@ export const DashboardClientView = withAdOptimize(function DashboardClientViewIn
               campaigns={filteredCampaigns}
               customDays={customDays}
               currency={account.currency}
+              customReport={customReport}
             />
           </div>
           <div className="rounded-3xl bg-slate-950 p-6 text-white shadow-sm flex flex-col justify-between">
@@ -482,6 +557,11 @@ export const DashboardClientView = withAdOptimize(function DashboardClientViewIn
           </div>
         </div>
 
+        {customReport && (
+          <p className="text-xs text-slate-500">
+            KPIs, performance chart and spend below use the selected dates. Distribution and top elements reflect the last account sync.
+          </p>
+        )}
         <DashboardAnalyticsSections
           campaigns={filteredCampaigns}
           keywords={keywords}
@@ -493,6 +573,8 @@ export const DashboardClientView = withAdOptimize(function DashboardClientViewIn
           monthlySpendCap={account.monthlySpendCap}
           onOpenCampaign={(campaign) => setSelectedCampaign(campaign)}
         />
+        </>
+        )}
       </div>
 
       {/* KPI Customizer Modal */}

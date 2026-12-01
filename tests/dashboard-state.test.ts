@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardClientView } from '@/app/dashboard/dashboard-client';
 import { getCleanInitialState, getInitialState, type AdOptimizeState } from '@/lib/data-provider';
+import { PerformanceChart } from '@/components/dashboard/performance-chart';
+import type { DashboardDateRangeReport } from '@/lib/google-ads/dashboard-report';
 
 const mocks = vi.hoisted(() => ({ state: null as AdOptimizeState | null }));
 vi.mock('@/context/adoptimize-context', () => ({
@@ -34,6 +36,19 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('dashboard saved state', () => {
+  it('restores exact custom dates without displaying recent cached metrics while they load', () => {
+    storage.set('adoptimize_selected_date_range', 'CUSTOM');
+    storage.set('adoptimize_custom_start_date', '2026-04-01');
+    storage.set('adoptimize_custom_end_date', '2026-12-01');
+    vi.stubGlobal('window', { localStorage });
+    mocks.state = getCleanInitialState('My account', '1234567890');
+    const html = renderToStaticMarkup(React.createElement(DashboardClientView));
+    expect(html).toContain('2026-04-01 to 2026-12-01');
+    expect(html).toContain('Loading selected dates from Google Ads');
+    expect(html).not.toContain('Total Ad Spend');
+    expect(html).not.toContain('Performance Overview');
+  });
+
   it('renders a free, disconnected dashboard restored from a snapshot without breakdown data', () => {
     const { deviceBreakdown, networkBreakdown, locationBreakdown, ...legacy } = getCleanInitialState();
     storage.set('adoptimize_state_v2', JSON.stringify(legacy));
@@ -45,6 +60,43 @@ describe('dashboard saved state', () => {
     expect(mocks.state.deviceBreakdown).toEqual([]);
     expect(mocks.state.networkBreakdown).toEqual([]);
     expect(mocks.state.locationBreakdown).toEqual([]);
+  });
+
+  describe('custom-range performance chart', () => {
+    const empty = { spend: 0, impressions: 0, clicks: 0, conversions: 0, conversionValue: 0, ctr: 0, cpc: 0, cpa: 0, roas: 0, conversionRate: 0 };
+    const report: DashboardDateRangeReport = {
+      currency: 'USD', current: empty, previous: empty,
+      dateRange: { startDate: '2026-04-01', endDate: '2026-04-02', label: 'custom' },
+      previousRange: { startDate: '2026-03-30', endDate: '2026-03-31', label: 'previous' },
+      historicalPoints: [
+        { date: '2026-03-30', ...empty, spend: 9999 },
+        { date: '2026-03-31', ...empty, spend: 40 },
+        { date: '2026-04-01', ...empty, spend: 100 },
+        { date: '2026-04-02', ...empty, spend: 20 },
+        { date: '2026-12-01', ...empty, spend: 8888 },
+      ],
+    };
+
+    it('charts exact calendar dates and comparisons, not the latest rows or saved day count', () => {
+      const html = renderToStaticMarkup(React.createElement(PerformanceChart, {
+        selectedPeriod: 'CUSTOM', onSelectPeriod: () => {}, customDays: 99, customReport: report,
+      }));
+      expect(html).toContain('2026-04-01 to 2026-04-02');
+      expect(html).toContain('April 2, 2026');
+      expect(html).toContain('-50.0% vs prev');
+      expect(html).not.toContain('December');
+      expect(html).not.toContain('Mar 30');
+    });
+
+    it('shows a one-day custom selection instead of losing the selected point', () => {
+      const html = renderToStaticMarkup(React.createElement(PerformanceChart, {
+        selectedPeriod: 'CUSTOM', onSelectPeriod: () => {},
+        customReport: { ...report, dateRange: { ...report.dateRange, endDate: '2026-04-01' } },
+      }));
+      expect(html).toContain('April 1, 2026');
+      expect(html).toContain('$100.00');
+      expect(html).not.toContain('April 2, 2026');
+    });
   });
 
   it('keeps a free account connected without exposing paid dashboard data', () => {

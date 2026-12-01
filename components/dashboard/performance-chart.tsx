@@ -5,6 +5,7 @@ import { ChevronDown, ArrowUpRight, TrendingUp, TrendingDown, Layers, Calendar, 
 import { DateRangePeriod, Campaign } from '@/types/adoptimize';
 import { useClickOutside } from '@/hooks/use-click-outside';
 import { formatCurrency, getCurrencySymbol } from '@/lib/metrics-calculator';
+import type { DashboardDateRangeReport } from '@/lib/google-ads/dashboard-report';
 
 export type ChartMetric = 'spend' | 'conversionValue' | 'conversions' | 'cpa' | 'roas' | 'ctr' | 'cpc';
 
@@ -14,6 +15,7 @@ interface PerformanceChartProps {
   campaigns?: Campaign[];
   customDays?: number;
   currency?: string;
+  customReport?: DashboardDateRangeReport;
 }
 
 export function PerformanceChart({
@@ -22,6 +24,7 @@ export function PerformanceChart({
   campaigns = [],
   customDays = 14,
   currency = 'USD',
+  customReport,
 }: PerformanceChartProps) {
   const [activeMetric, setActiveMetric] = useState<ChartMetric>('spend');
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -31,28 +34,27 @@ export function PerformanceChart({
 
   // Dynamically compute time series based on selected period and active campaigns
   const daysData = useMemo(() => {
-    if (!campaigns || campaigns.length === 0) {
+    if (campaigns.length === 0 && !customReport) {
       return [];
     }
 
     // Check if campaigns have real historical daily points from Google Ads
-    const hasRealHistory = campaigns.some((c) => c.historicalPoints && c.historicalPoints.length > 0);
+    const points = customReport?.historicalPoints ?? campaigns.flatMap((c) => c.historicalPoints || []);
+    const hasRealHistory = points.length > 0;
 
     if (hasRealHistory) {
       const datesMap = new Map<string, { spend: number; conversions: number; convValue: number; clicks: number; impressions: number }>();
 
-      campaigns.forEach((c) => {
-        (c.historicalPoints || []).forEach((p) => {
-          if (!datesMap.has(p.date)) {
-            datesMap.set(p.date, { spend: 0, conversions: 0, convValue: 0, clicks: 0, impressions: 0 });
-          }
-          const item = datesMap.get(p.date)!;
-          item.spend += p.spend || 0;
-          item.conversions += p.conversions || 0;
-          item.convValue += p.conversionValue || 0;
-          item.clicks += p.clicks || 0;
-          item.impressions += p.impressions || 0;
-        });
+      points.forEach((p) => {
+        if (!datesMap.has(p.date)) {
+          datesMap.set(p.date, { spend: 0, conversions: 0, convValue: 0, clicks: 0, impressions: 0 });
+        }
+        const item = datesMap.get(p.date)!;
+        item.spend += p.spend || 0;
+        item.conversions += p.conversions || 0;
+        item.convValue += p.conversionValue || 0;
+        item.clicks += p.clicks || 0;
+        item.impressions += p.impressions || 0;
       });
 
       const sortedDates = Array.from(datesMap.keys()).sort();
@@ -88,8 +90,12 @@ export function PerformanceChart({
         selectedDates = sortedDates.slice(-Math.min(daysInMonth, sortedDates.length));
         offset = daysInMonth;
       } else if (selectedPeriod === 'CUSTOM') {
-        selectedDates = sortedDates.slice(-Math.max(1, customDays));
-        offset = Math.max(1, customDays);
+        selectedDates = customReport
+          ? sortedDates.filter((date) => date >= customReport.dateRange.startDate && date <= customReport.dateRange.endDate)
+          : sortedDates.slice(-Math.max(1, customDays));
+        offset = customReport
+          ? (Date.parse(customReport.dateRange.endDate) - Date.parse(customReport.dateRange.startDate)) / 86_400_000 + 1
+          : Math.max(1, customDays);
       } else if (selectedPeriod === 'ALL_TIME') {
         selectedDates = sortedDates;
         offset = Math.max(1, Math.round(sortedDates.length / 2));
@@ -116,7 +122,11 @@ export function PerformanceChart({
           // Lookup real prior period day from Google Ads historical points
           const dateIdx = sortedDates.indexOf(ds);
           const prevIdx = dateIdx - offset;
-          const prevItem = prevIdx >= 0 ? datesMap.get(sortedDates[prevIdx]) : null;
+          const previousDate = new Date(ds + 'T12:00:00Z');
+          previousDate.setUTCDate(previousDate.getUTCDate() - offset);
+          const prevItem = customReport
+            ? datesMap.get(previousDate.toISOString().slice(0, 10))
+            : prevIdx >= 0 ? datesMap.get(sortedDates[prevIdx]) : null;
 
           const prevDaySpend = prevItem ? Number(prevItem.spend.toFixed(2)) : 0;
           const prevDayConversions = prevItem ? prevItem.conversions : 0;
@@ -156,7 +166,7 @@ export function PerformanceChart({
     }
 
     return [];
-  }, [campaigns, selectedPeriod, customDays]);
+  }, [campaigns, selectedPeriod, customDays, customReport]);
 
   // Helper to format values based on metric
   const formatMetricVal = (val: number, metric: ChartMetric) => {
@@ -201,6 +211,9 @@ export function PerformanceChart({
   const paddingY = 30;
 
   const getCoordinates = (values: number[]) => {
+    if (values.length === 1 && customReport) {
+      return [{ x: width / 2, y: height - paddingY - (values[0] / (maxVal || 1)) * (height - 2 * paddingY) }];
+    }
     if (values.length <= 1) return [];
     return values.map((val, idx) => {
       const x = paddingX + (idx / (values.length - 1)) * (width - 2 * paddingX);
@@ -211,6 +224,7 @@ export function PerformanceChart({
   };
 
   const createSmoothPath = (pts: { x: number; y: number }[]) => {
+    if (pts.length === 1) return `M ${pts[0].x},${pts[0].y}`;
     if (pts.length < 2) return '';
     let d = `M ${pts[0].x},${pts[0].y}`;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -262,7 +276,9 @@ export function PerformanceChart({
       case 'LAST_30_DAYS': return 'Last 30 Days';
       case 'THIS_MONTH': return 'This Month';
       case 'LAST_MONTH': return 'Last Month';
-      case 'CUSTOM': return `Custom (${customDays}d)`;
+      case 'CUSTOM': return customReport
+        ? `${customReport.dateRange.startDate} to ${customReport.dateRange.endDate}`
+        : `Custom (${customDays}d)`;
       case 'ALL_TIME': return 'All Time';
       default: return 'Last 30 Days';
     }

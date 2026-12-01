@@ -4,6 +4,7 @@ import { requireIdentity, UnauthorizedError } from '@/lib/ai/identity';
 import { AccountBindingError, resolveAccountBinding, resolveFreshAccessToken } from '@/lib/ai/account-binding';
 import { validateAuditOptions } from '@/lib/google-ads/audit';
 import { runPerformanceReport } from '@/lib/google-ads/performance-report';
+import { runDashboardDateRangeReport } from '@/lib/google-ads/dashboard-report';
 import { GoogleAdsRequestError } from '@/lib/google-ads/gaql';
 import { ToolError } from '@/lib/mcp/errors';
 
@@ -23,7 +24,8 @@ async function handleReport(req: NextRequest) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ error: 'Report options must be a JSON object.' }, { status: 400 });
     }
-    const options = validateAuditOptions(body as Record<string, unknown>);
+    const input = body as Record<string, unknown>;
+    const options = validateAuditOptions(input);
     const idToken = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
     const binding = await resolveAccountBinding(identity.uid, idToken);
     if (!binding?.isConnected) {
@@ -31,10 +33,13 @@ async function handleReport(req: NextRequest) {
     }
     const { accessToken, error } = await resolveFreshAccessToken(identity.uid, idToken);
     if (!accessToken) return NextResponse.json({ error: error || 'Reconnect Google Ads to continue.' }, { status: 401 });
-    const report = await runPerformanceReport({
+    const context = {
       customerId: binding.customerId, loginCustomerId: binding.loginCustomerId,
       accountName: binding.accountName, currency: binding.currency, accessToken,
-    }, { ...options });
+    };
+    const report = input.view === 'dashboard'
+      ? await runDashboardDateRangeReport(context, { ...options, campaignId: input.campaignId })
+      : await runPerformanceReport(context, { ...options });
     return NextResponse.json({ report }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     if (error instanceof UnauthorizedError) return NextResponse.json({ error: error.message }, { status: 401 });
