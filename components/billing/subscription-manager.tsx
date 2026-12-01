@@ -61,7 +61,7 @@ export function SubscriptionManager() {
   };
 
   const label = status?.hasAccess
-    ? `Pro ${status.interval === 'yearly' ? 'yearly' : 'monthly'}`
+    ? status.status === 'complimentary' ? 'Pro (complimentary)' : `Pro ${status.interval === 'yearly' ? 'yearly' : 'monthly'}`
     : 'Free — AI Ads Audit';
   const canceled = status?.status === 'canceled' || (status?.status === 'active' && status.cancelAtPeriodEnd);
   const statusLabel = canceled

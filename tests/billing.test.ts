@@ -136,6 +136,7 @@ beforeAll(async () => {
 }, 30000);
 beforeEach(async () => {
   vi.stubGlobal('React', React);
+  vi.stubEnv('COMPLIMENTARY_PRO_UID', undefined);
   vi.stubEnv('POLAR_ENVIRONMENT', 'sandbox');
   vi.stubEnv('APP_URL', 'https://app.example.test');
   vi.stubEnv('POLAR_ORGANIZATION_ID_SANDBOX', organization);
@@ -422,6 +423,54 @@ describe('server-side Pro enforcement and opaque sessions', () => {
     ['/api/ai/chat', chat], ['/api/ai/chat/approve', approve], ['/api/ai/chat/execute', execute],
     ['/api/google-ads/report', report], ['/api/google-ads/mutate', mutate], ['/api/mcp', mcp],
   ] as const;
+  it('grants complimentary Pro only to the configured authenticated UID and revokes it when removed', async () => {
+    vi.stubEnv('COMPLIMENTARY_PRO_UID', 'user-a');
+    const response = await status(request('/api/billing/status'));
+    expect(await response.json()).toMatchObject({
+      hasAccess: true, status: 'complimentary', interval: null, periodEnd: null, cancelAtPeriodEnd: false,
+    });
+    expect(await (await status(request('/api/billing/status', undefined, 'valid-b'))).json()).toMatchObject({
+      hasAccess: false, status: 'none',
+    });
+    expect((await status(request('/api/billing/status', undefined, 'forged'))).status).toBe(401);
+    for (const [path, handler] of premium) {
+      expect([400, 409]).toContain((await handler(request(path, {}))).status);
+      expect((await handler(request(path, {}, 'valid-b'))).status).toBe(402);
+    }
+    expect(await getAuditUsage('user-a')).toMatchObject({ plan: 'pro', limit: null });
+    expect(await reserveAudit('user-a')).toBeNull();
+    expect(await getAuditUsage('user-b')).toMatchObject({ plan: 'free', limit: 5 });
+    const session = await createSession(request('/api/auth/session', {}));
+    mocks.cookie = session.headers.get('set-cookie')!.split(';')[0].split('=')[1];
+    expect((await ChatPage()).props).toEqual({ hasProAccess: true });
+    expect((await checkout(request('/api/billing/checkout', { interval: 'monthly' }))).status).toBe(409);
+    expect(mocks.checkout).not.toHaveBeenCalled();
+
+    vi.stubEnv('COMPLIMENTARY_PRO_UID', undefined);
+    expect((await ChatPage()).props).toEqual({ hasProAccess: false });
+    expect((await chat(request('/api/ai/chat', {}))).status).toBe(402);
+    expect(await getAuditUsage('user-a')).toMatchObject({ plan: 'free', limit: 5 });
+  });
+
+  it('does not replace a real paid subscription with complimentary billing details', async () => {
+    vi.stubEnv('COMPLIMENTARY_PRO_UID', 'user-a');
+    await deliver();
+    expect(await (await status(request('/api/billing/status'))).json()).toMatchObject({
+      hasAccess: true, status: 'active', interval: 'monthly', hasCustomer: true,
+    });
+    vi.stubEnv('COMPLIMENTARY_PRO_UID', undefined);
+    expect((await status(request('/api/billing/status'))).status).toBe(200);
+    expect(await getAuditUsage('user-a')).toMatchObject({ plan: 'pro' });
+  });
+
+  it('fails closed for complimentary access when billing storage is unavailable', async () => {
+    vi.stubEnv('COMPLIMENTARY_PRO_UID', 'user-a');
+    mocks.db = undefined;
+    expect((await chat(request('/api/ai/chat', {}))).status).toBe(503);
+    expect((await status(request('/api/billing/status'))).status).toBe(503);
+    await expect(getAuditUsage('user-a')).rejects.toMatchObject({ status: 503 });
+  });
+
   it('creates and revokes sessions with the deployed origin before Polar is configured', async () => {
     vi.stubEnv('APP_URL', deploymentOrigin);
     for (const name of [

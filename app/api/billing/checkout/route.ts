@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { appOrigin, BillingError, billingEnvironment, billingProducts, organizationId, polarClient, polarRedirect } from '@/lib/billing/config';
 import { billingFailure, billingIdentity, checkOrigin, clientIp, readJson } from '@/lib/billing/http';
-import { hash, rateLimit, reserveCustomer, subscription } from '@/lib/billing/store';
+import { hasComplimentaryProAccess, hash, rateLimit, reserveCustomer, subscription } from '@/lib/billing/store';
 
 export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
@@ -14,6 +14,9 @@ export async function POST(request: Request) {
       throw new BillingError(400, 'Choose monthly or yearly billing.');
     }
     const current = await subscription(identity.uid);
+    if (hasComplimentaryProAccess(identity.uid)) {
+      throw new BillingError(409, 'Your account already has complimentary Pro access.');
+    }
     if (current && ['active', 'past_due', 'trialing'].includes(current.status)) {
       throw new BillingError(409, 'Use the customer portal to manage your existing subscription.');
     }

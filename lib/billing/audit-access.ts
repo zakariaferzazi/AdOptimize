@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { FREE_AUDITS_PER_MONTH, type AuditUsage } from '@/lib/plans';
 import { BillingError, billingEnvironment } from './config';
-import { billingDb, hash, hasPaidAccess, subscription } from './store';
+import { billingDb, hash, hasProAccess } from './store';
 
 function auditPeriod() {
   const now = new Date();
@@ -16,7 +16,7 @@ function auditPeriod() {
 
 export async function getAuditUsage(userId: string): Promise<AuditUsage> {
   const window = auditPeriod();
-  if (hasPaidAccess(await subscription(userId))) {
+  if (await hasProAccess(userId)) {
     return { plan: 'pro', limit: null, used: 0, remaining: null, resetsAt: window.resetsAt };
   }
   const row = await (await billingDb()).prepare(`SELECT
@@ -34,7 +34,7 @@ export async function getAuditUsage(userId: string): Promise<AuditUsage> {
 }
 
 export async function reserveAudit(userId: string): Promise<string | null> {
-  if (hasPaidAccess(await subscription(userId))) return null;
+  if (await hasProAccess(userId)) return null;
   const window = auditPeriod();
   const db = await billingDb();
   await db.prepare('DELETE FROM free_audit_runs WHERE expires_at <= ?').bind(window.now).run();

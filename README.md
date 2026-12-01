@@ -189,7 +189,7 @@ Subscription management is available in Settings and `/billing`, not a
 sidebar "Billing & Pro" button. Rebuild before deploying routing changes;
 deploying an existing `.open-next` bundle can publish stale UI.
 Paid signup follows Account -> Plan -> Polar payment -> Connect Google Ads.
-Only webhook-confirmed Pro access reveals the connection step; returning to
+Verified Pro access reveals the connection step; returning to
 sign-up with an active subscription resumes it. It reuses the app's connection
 modal instead of a standalone pre-payment onboarding page. Google Ads consent
 still requires an explicit user click, separately from login. Users choosing the
@@ -218,8 +218,17 @@ equal-time contradictory subscription states resolve conservatively. Only minima
 IDs/statuses/dates and payload hashes are saved, not webhook bodies, customer
 addresses, payment details, portal tokens, or SDK errors.
 
-Access requires an active allowlisted subscription with an unexpired paid-through
-date. Scheduled cancellation retains access until that date; revocation, pausing,
+Access normally requires an active allowlisted subscription with an unexpired
+paid-through date. A single optional server-side `COMPLIMENTARY_PRO_UID` grants
+complimentary Pro to that exact Firebase Authentication UID, without creating a
+subscription or bypassing authentication or rate limits. Obtain the UID from
+Firebase Console, not from an email or client-supplied value. Configure it as a
+Cloudflare Worker secret, never a `NEXT_PUBLIC_` variable; removing the secret
+revokes the grant. It applies in either billing environment on that Worker. The
+account's owner is responsible for securing the Firebase account; an account
+takeover would also grant access. Protect Worker configuration permissions.
+Complimentary access is shown separately from billing and blocks new checkout.
+Scheduled cancellation retains paid access until that date; revocation, pausing,
 and `past_due` suspend it. A newer active webhook restores recovered payments.
 Subscription management displays scheduled cancellations as canceled with access
 until period end, rather than simply active. It reloads webhook-backed status on

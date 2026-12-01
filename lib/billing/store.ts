@@ -69,6 +69,16 @@ export function hasPaidAccess(state: SubscriptionState | null): boolean {
   return Boolean(state && state.status === 'active' && Date.parse(state.period_end) > Date.now());
 }
 
+export function hasComplimentaryProAccess(userId: string): boolean {
+  const uid = process.env.COMPLIMENTARY_PRO_UID;
+  return Boolean(uid && userId === uid);
+}
+
+export async function hasProAccess(userId: string): Promise<boolean> {
+  const state = await subscription(userId);
+  return hasPaidAccess(state) || hasComplimentaryProAccess(userId);
+}
+
 export async function applyWebhook(input: {
   id: string; bodyHash: string; type: string;
   subscription?: SubscriptionUpdate; payment?: PaymentUpdate;

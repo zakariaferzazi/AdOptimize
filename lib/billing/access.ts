@@ -3,11 +3,11 @@ import { redirect } from 'next/navigation';
 import { NextRequest } from 'next/server';
 import { BillingError } from './config';
 import { billingFailure, billingIdentity } from './http';
-import { billingDb, hasPaidAccess, hash, rateLimit, subscription } from './store';
+import { billingDb, hasProAccess, hash, rateLimit } from './store';
 
 export async function requireSubscription(request: Request): Promise<string> {
   const identity = await billingIdentity(request);
-  if (!hasPaidAccess(await subscription(identity.uid))) {
+  if (!await hasProAccess(identity.uid)) {
     throw new BillingError(402, 'An active Pro subscription is required.', 'subscription_required');
   }
   await rateLimit(`premium:${hash(identity.uid)}`, 120, 60);
@@ -24,12 +24,12 @@ export function withSubscription(handler: (request: NextRequest) => Promise<Resp
 
 export async function requirePageSubscription(path: string): Promise<void> {
   const userId = await requirePageUser(path, '/sign-up');
-  if (!hasPaidAccess(await subscription(userId))) redirect(`/sign-up?next=${encodeURIComponent(path)}`);
+  if (!await hasProAccess(userId)) redirect(`/sign-up?next=${encodeURIComponent(path)}`);
 }
 
 export async function hasPageSubscription(path: string): Promise<boolean> {
   const userId = await requirePageUser(path);
-  return hasPaidAccess(await subscription(userId));
+  return hasProAccess(userId);
 }
 
 export async function requirePageUser(path: string, authRoute = '/sign-in'): Promise<string> {
