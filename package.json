@@ -11,6 +11,8 @@
     "build:worker": "opennextjs-cloudflare build",
     "start": "next start",
     "deploy": "node scripts/predeploy-check.js && npm run build && node -e \"if(!require('fs').existsSync('.open-next/worker.js')){console.error('.open-next/worker.js missing');process.exit(1)}\" && wrangler deploy",
+    "deploy:reports": "wrangler deploy --config wrangler.reports.jsonc",
+    "db:migrate:reports": "wrangler d1 execute adoptimize-ai --remote --file=migrations/0007_daily_reports.sql",
     "preview": "opennextjs-cloudflare preview",
     "db:create": "wrangler d1 create adoptimize-ai",
     "db:migrate": "wrangler d1 execute adoptimize-ai --remote --file=migrations/0001_ai_agent.sql && wrangler d1 execute adoptimize-ai --remote --file=migrations/0002_task_state.sql && wrangler d1 execute adoptimize-ai --remote --file=migrations/0003_proposal_meta.sql && npm run db:migrate:billing",

@@ -169,6 +169,178 @@ Do not expose either value through a `NEXT_PUBLIC_` variable. If delivery is
 not configured, the endpoint returns an explicit error instead of showing a
 false success.
 
+## Daily Telegram statistics
+
+The optional `adoptimize-daily-report` Worker sends one report at **09:00 UTC**
+for the previous UTC calendar day. It runs separately from the website: no
+analytics queries or Telegram requests are added to visitor requests.
+
+The report includes:
+
+- GA4 visits (sessions), unique visitors (`totalUsers`), page views, and the top
+  five session source/medium pairs.
+- Firebase accounts created that day, including Free and Pro signups, rather
+  than counting reloads of `/welcome` as new accounts.
+- Polar new paid subscriptions (initial paid orders), cancellation requests,
+  active paid subscriptions at delivery time, pending cancellations, paid-order
+  count, and revenue by currency. Only the two configured Pro products count.
+
+Revenue means paid orders **created that day**, paid by report time, after
+discounts, excluding tax, before fees/refunds. It is not a cash-flow or net-profit
+measure, and delayed payments can change historical figures. Cancellation
+requests use Polar's `canceled_at`; a cancellation later withdrawn may no longer
+appear. Active subscriptions are a current snapshot, not historical midnight
+balances. Sandbox billing is conspicuously labeled.
+
+### 1. Create your private Telegram bot
+
+1. In Telegram, open the official **@BotFather**, run `/newbot`, and follow the
+   prompts. Keep the bot token private; do not paste it into chat or source code.
+2. Open a private conversation with your new bot and send `/start`. Bots cannot
+   start a conversation with you.
+3. Find your private chat ID locally with PowerShell. This prints only private
+   numeric chat IDs, not message content or the token:
+
+   ```powershell
+   $credential = New-Object System.Management.Automation.PSCredential('bot', (Read-Host 'Bot token' -AsSecureString))
+   try {
+     $updates = Invoke-RestMethod -Uri ("https://api.telegram.org/bot" + $credential.GetNetworkCredential().Password + "/getUpdates") -ErrorAction Stop
+     $updates.result.message.chat | Where-Object { $_.type -eq 'private' } | Select-Object -ExpandProperty id -Unique
+   } catch {
+     Write-Error 'Could not read Telegram updates. Check the token and send /start to your bot.'
+   } finally {
+     Remove-Variable credential, updates -ErrorAction SilentlyContinue
+   }
+   ```
+
+Use your own positive numeric private chat ID, not your Telegram username.
+Do not configure a webhook or another polling application on this bot:
+`getUpdates` cannot be used while a bot webhook is active.
+
+### 2. Grant read-only access to Google
+
+1. Verify that your existing GTM container actually sends page views to the
+   correct **GA4 property**. This feature reads existing GA4 data; it does not
+   install or duplicate a tracking tag or bypass consent.
+2. Set that property's reporting timezone to **UTC**. Use a dedicated website
+   property; the report includes all traffic in the configured property.
+   The property ID is numeric, **not** a `G-...` measurement ID.
+3. Create a dedicated Google Cloud service account. Enable **Google Analytics
+   Data API** and **Identity Toolkit API** in its project.
+4. In GA4 Admin -> Property access management, grant that service account's email
+   the **Viewer** role on the property.
+5. In your Firebase project's Google Cloud IAM, grant the service account a
+   custom role containing only **`firebaseauth.users.get`**. Do not grant Owner,
+   Editor, or access to password-hash configuration.
+6. Create a service-account JSON key and keep it outside this repository.
+   Store it only as the Worker secret below; rotate/revoke it when appropriate.
+
+GA4 [automatically excludes known bots](https://support.google.com/analytics/answer/9888366),
+not every bot. Users are an estimate of distinct analytics identities, not
+verified people. Consent choices, ad blockers and cross-device identity affect
+coverage. Daily GA4 figures can take 24-48 hours to finalize; this 09:00 report
+is preliminary. Thresholding and sampling are disclosed when GA4 reports them.
+No new visitor cookies, IP collection or fingerprinting are added.
+
+Firebase is queried with a field mask requesting **only creation timestamps**;
+no names, emails or password material are needed. Accounts deleted before the
+report cannot be counted. Listing is paginated, with a 100,000-account safety
+limit and a shared four-minute collection deadline; exceeding either reports
+the source as unavailable, never as a complete lower count.
+
+### 3. Configure the reporting Worker
+
+Edit the non-secret `vars` in `wrangler.reports.jsonc`:
+
+- `GA4_PROPERTY_ID`: your numeric GA4 property ID.
+- `FIREBASE_PROJECT_ID`: the Firebase project used by this SaaS.
+- `REPORT_POLAR_ENVIRONMENT`: `production`, or explicitly `sandbox` for testing.
+- `REPORT_POLAR_ORGANIZATION_ID`.
+- `REPORT_POLAR_PRODUCT_MONTHLY_ID` and `REPORT_POLAR_PRODUCT_YEARLY_ID`: the
+  two product IDs belonging to that same environment.
+
+Create a separate Polar organization access token with only **`orders:read`**
+and **`subscriptions:read`** for that environment. Do not reuse a write-capable
+billing token. Configure the three reporting secrets interactively:
+
+```powershell
+npx wrangler secret put TELEGRAM_BOT_TOKEN --config wrangler.reports.jsonc
+npx wrangler secret put TELEGRAM_CHAT_ID --config wrangler.reports.jsonc
+npx wrangler secret put REPORT_POLAR_ACCESS_TOKEN --config wrangler.reports.jsonc
+```
+
+Upload the Google JSON key without printing it (replace the example path):
+
+```powershell
+Get-Content -Raw 'C:\secure\report-service-account.json' | npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON --config wrangler.reports.jsonc
+```
+
+These are secrets on the **reporting Worker**, not the main website Worker.
+Never use `NEXT_PUBLIC_` variables or commit keys. The reporting Worker has no
+public HTTP endpoint, and Telegram messages contain aggregate statistics only.
+Polar responses are aggregated in memory; customer records are not logged or
+stored by this feature. The D1 delivery table stores only report date, attempt
+metadata, state and Telegram message ID.
+
+### 4. Migrate and deploy
+
+```powershell
+npm run db:migrate:reports
+npm run deploy:reports
+```
+
+This migration is additive. If you use a different D1 database, keep the `DB`
+binding/database ID consistent between `wrangler.jsonc` and
+`wrangler.reports.jsonc`. The normal website deployment does not deploy this
+optional Worker, and no existing authentication or billing migrations change.
+
+### 5. Verify delivery and monitor failures
+
+For a local end-to-end test, put the four reporting secrets in a local,
+gitignored `.dev.vars` file (never commit it). The non-secret values above
+still come from `wrangler.reports.jsonc`. Then, in separate terminals:
+
+```powershell
+npx wrangler d1 execute adoptimize-ai --local --config wrangler.reports.jsonc --file=migrations/0007_daily_reports.sql
+npx wrangler dev --config wrangler.reports.jsonc --test-scheduled --ip 127.0.0.1 --port 8788
+```
+
+```powershell
+curl.exe "http://127.0.0.1:8788/__scheduled"
+```
+
+This sends a **real Telegram message** using read-only live sources but local
+delivery deduplication. Repeating it on the same UTC day should not send another
+message. Stop the local Worker after testing. Local and deployed delivery
+ledgers are separate; a local test does not suppress the production report.
+
+Production attempts run at 09:00, with retry opportunities at 09:15, 09:30 and
+09:45 UTC. D1 atomically claims each date so concurrent/repeated invocations
+cannot normally send duplicates. Explicit Telegram rejection permits a retry.
+A timeout after sending could mean Telegram already accepted the message:
+such deliveries are marked **`uncertain`**, and are not retried blindly.
+A process interrupted during a send can leave **`sending`**, also held for review.
+Exactly-once delivery across Telegram and D1 cannot be guaranteed.
+
+Inspect logs with `npx wrangler tail --config wrangler.reports.jsonc`, and delivery
+state with:
+
+```powershell
+npx wrangler d1 execute adoptimize-ai --remote --command "SELECT report_date, state, message_id FROM daily_reports ORDER BY report_date DESC LIMIT 10"
+```
+
+If a report section is **UNAVAILABLE**, check API enablement, read permissions,
+credentials, timezone, quotas, pagination limits and provider availability.
+Other sections still arrive; the partial report is considered delivered and is
+not repeatedly sent. Provider errors are not logged verbatim, to avoid leaking
+tokens, customer details or credential-bearing request URLs.
+
+For `uncertain`/`sending`, first inspect your Telegram chat before taking any
+action. Only if the message is definitely absent, an operator can deliberately
+reset that exact report date to `failed` in D1 before a remaining retry slot.
+Do not reset a delivered report. A missed entire day is not automatically
+backfilled; monitor Cron failures and Worker logs.
+
 ## Polar billing (sandbox first)
 
 One paid plan, **Pro: USD $29/month or $99/year**, plus applicable taxes.

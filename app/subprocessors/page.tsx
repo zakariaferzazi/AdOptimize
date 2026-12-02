@@ -16,6 +16,7 @@ const providers = [
   { name: 'Google Ads API and Google OAuth', purpose: 'Authorized Google sign-in, Google Ads account data retrieval, and supported approved campaign operations.', location: 'Google-operated services.' },
   { name: 'Cloudflare', purpose: 'Application hosting, server execution, D1-backed billing and agent records, and delivery infrastructure.', location: 'Cloudflare infrastructure; processing may occur globally.' },
   { name: 'Polar', purpose: 'Checkout, recurring subscription billing, applicable tax handling, invoices, and customer billing portal.', location: 'Polar billing services.' },
+  { name: 'Telegram (optional operator reports)', purpose: 'Daily aggregate website traffic, signup, subscription and revenue statistics sent to a configured private operator chat. Reports do not include customer identities or account-level advertising data.', location: 'Telegram-operated services.' },
   { name: 'OpenRouter and configured AI model providers', purpose: 'AI reasoning for user requests. Depending on the selected/configured model, prompts and account context may be processed by OpenRouter and Anthropic, OpenAI, or Google.', location: 'Provider infrastructure varies by model.' },
 ];
 

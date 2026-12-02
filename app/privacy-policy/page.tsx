@@ -79,6 +79,7 @@ export default function PrivacyPolicyPage() {
               <li>Create supported proposals from your request and record approval and execution outcomes.</li>
               <li>Manage Pro Monthly or Pro Yearly checkout, subscription status, invoices, and billing access through Polar.</li>
               <li>Maintain activity history, troubleshoot service errors, protect the platform, and comply with legal obligations.</li>
+              <li>When configured, send aggregate website traffic, signup, subscription, and revenue statistics to a private operator chat through Telegram. These reports do not contain customer names, email addresses, IP addresses, or account-level advertising data.</li>
             </ul>
           </section>
 
