@@ -1,9 +1,10 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthFlow, describeAuthError } from '@/components/auth/auth-flow';
 import { CheckoutSuccess } from '@/components/billing/checkout-success';
 import type { BillingStatus } from '@/lib/billing-client';
+import WelcomePage from '@/app/welcome/page';
 
 const mocks = vi.hoisted(() => ({
   status: null as BillingStatus | null,
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   user: { uid: 'user-a' } as { uid: string } | null,
   formValues: [] as string[],
   replace: vi.fn(),
+  navigate: vi.fn(),
   next: '/dashboard',
 }));
 vi.mock('react', async (importOriginal) => ({
@@ -53,11 +55,14 @@ beforeEach(() => {
   mocks.user = { uid: 'user-a' };
   mocks.formValues = [];
   mocks.replace.mockReset();
+  mocks.navigate.mockReset();
+  vi.stubGlobal('window', { location: { href: 'https://app.example.test/', assign: mocks.navigate } });
   mocks.next = '/dashboard';
   mocks.fetch.mockReset().mockImplementation(async () => mocks.status);
   mocks.sync.mockReset().mockResolvedValue(undefined);
   mocks.setState.mockReset();
 });
+afterEach(() => vi.unstubAllGlobals());
 
 type ClickableElement = React.ReactElement<{ children?: React.ReactNode; onClick?: () => void }>;
 function findElement(node: React.ReactNode, predicate: (element: ClickableElement) => boolean): ClickableElement | undefined {
@@ -87,15 +92,15 @@ describe('Free audit onboarding', () => {
     mocks.next = next;
     clickFreePlan();
     expect(mocks.sync).toHaveBeenCalledOnce();
-    expect(mocks.replace).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith(next));
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith(`/welcome?next=${encodeURIComponent(next)}`));
   });
 
   it('keeps the Free continuation on-site when the requested destination is invalid', async () => {
     mocks.status = { ...mocks.status!, hasAccess: false, status: 'none' };
     mocks.next = 'https://example.invalid';
     clickFreePlan();
-    await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/audit'));
+    await vi.waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/welcome?next=%2Faudit'));
   });
 
   it('shows an error instead of entering the audit when session synchronization fails', async () => {
@@ -103,7 +108,14 @@ describe('Free audit onboarding', () => {
     mocks.sync.mockRejectedValueOnce(new Error('Session unavailable'));
     clickFreePlan();
     await vi.waitFor(() => expect(mocks.setState).toHaveBeenCalledWith('Session unavailable'));
-    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+
+  it('offers the requested workspace on the welcome page and rejects external destinations', async () => {
+    const page = await WelcomePage({ searchParams: Promise.resolve({ next: '/chat' }) });
+    expect(renderToStaticMarkup(page)).toContain('href="/chat"');
+    const invalid = await WelcomePage({ searchParams: Promise.resolve({ next: 'https://example.invalid' }) });
+    expect(renderToStaticMarkup(invalid)).toContain('href="/audit"');
   });
 });
 
@@ -162,26 +174,39 @@ describe('paid signup connection step', () => {
     } finally { cleanup?.(); }
   });
 
+  it('opens the welcome page only after paid signup is confirmed and the session is synchronized', async () => {
+    renderToStaticMarkup(React.createElement(CheckoutSuccess, { onboarding: true }));
+    const cleanup = mocks.effects[0]();
+    try {
+      await vi.waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/welcome?plan=pro'));
+      expect(mocks.sync).toHaveBeenCalledOnce();
+    } finally { cleanup?.(); }
+    const page = await WelcomePage({ searchParams: Promise.resolve({ plan: 'pro' }) });
+    expect(renderToStaticMarkup(page)).toContain('Post-payment Google Ads connection');
+  });
+
   it('does not advance to connection if secure-session synchronization fails', async () => {
     mocks.sync.mockRejectedValue(new Error('Session unavailable'));
-    renderToStaticMarkup(React.createElement(CheckoutSuccess));
+    renderToStaticMarkup(React.createElement(CheckoutSuccess, { onboarding: true }));
     const cleanup = mocks.effects[0]();
     try {
       await vi.waitFor(() => expect(mocks.setState).toHaveBeenCalledWith('error'));
       expect(mocks.setState).not.toHaveBeenCalledWith('active');
+      expect(mocks.navigate).not.toHaveBeenCalled();
     } finally { cleanup?.(); }
   });
 
   it('does not treat a checkout return as payment confirmation', async () => {
     vi.useFakeTimers();
     mocks.status = { ...mocks.status!, hasAccess: false, status: 'none' };
-    renderToStaticMarkup(React.createElement(CheckoutSuccess));
+    renderToStaticMarkup(React.createElement(CheckoutSuccess, { onboarding: true }));
     const cleanup = mocks.effects[0]();
     try {
       await vi.advanceTimersByTimeAsync(3000);
       expect(mocks.fetch).toHaveBeenCalledTimes(2);
       expect(mocks.sync).not.toHaveBeenCalled();
       expect(mocks.setState).not.toHaveBeenCalledWith('active');
+      expect(mocks.navigate).not.toHaveBeenCalled();
     } finally { cleanup?.(); vi.useRealTimers(); }
   });
 });

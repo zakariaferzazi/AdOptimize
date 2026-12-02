@@ -10,7 +10,9 @@ export async function POST(request: Request) {
     const identity = await billingIdentity(request);
     await rateLimit(`checkout:${hash(identity.uid)}`, 5, 600);
     const body = await readJson(request);
-    if (Object.keys(body).some((key) => key !== 'interval') || (body.interval !== 'monthly' && body.interval !== 'yearly')) {
+    if (Object.keys(body).some((key) => key !== 'interval' && key !== 'onboarding') ||
+      (body.interval !== 'monthly' && body.interval !== 'yearly') ||
+      (body.onboarding !== undefined && typeof body.onboarding !== 'boolean')) {
       throw new BillingError(400, 'Choose monthly or yearly billing.');
     }
     const current = await subscription(identity.uid);
@@ -50,7 +52,7 @@ export async function POST(request: Request) {
     const checkout = await polar.checkouts.create({
       products: [productId], external_customer_id: identity.uid,
       ...(identity.emailVerified && identity.email ? { customer_email: identity.email } : {}),
-      success_url: `${appOrigin()}/billing/success`, return_url: `${appOrigin()}/sign-up?plan=${interval}`,
+      success_url: `${appOrigin()}/billing/success${body.onboarding ? '?onboarding=1' : ''}`, return_url: `${appOrigin()}/sign-up?plan=${interval}`,
       currency: 'usd', allow_trial: false, allow_discount_codes: false,
       customer_ip_address: clientIp(request),
     });

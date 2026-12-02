@@ -32,8 +32,8 @@ async function call<T>(user: User, path: string, init?: RequestInit): Promise<T>
 export const fetchBillingStatus = (user: User) => call<BillingStatus>(user, '/api/billing/status');
 
 // The server creates the Polar checkout; the browser only ever receives the redirect URL.
-export async function startCheckout(user: User, interval: PlanInterval): Promise<void> {
-  const { url } = await call<{ url: string }>(user, '/api/billing/checkout', { method: 'POST', body: JSON.stringify({ interval }) });
+export async function startCheckout(user: User, interval: PlanInterval, onboarding = false): Promise<void> {
+  const { url } = await call<{ url: string }>(user, '/api/billing/checkout', { method: 'POST', body: JSON.stringify({ interval, ...(onboarding ? { onboarding: true } : {}) }) });
   window.location.assign(url);
 }
 

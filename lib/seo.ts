@@ -7,7 +7,7 @@ export const FOUNDER_NAME = 'Zakaria Ferzazi';
 export const FOUNDER_SOCIAL_X = 'https://x.com/ZFXeroinX';
 
 // Auth entry routes are kept out of the sitemap and marked noindex, but allowed in robots.txt so crawlers can read noindex.
-export const AUTH_ROUTES = ['/sign-in', '/sign-up'] as const;
+export const AUTH_ROUTES = ['/sign-in', '/sign-up', '/welcome'] as const;
 
 // Authenticated workspace routes: blocked from crawling, excluded from the sitemap, and marked noindex.
 export const WORKSPACE_PRIVATE_ROUTES = [

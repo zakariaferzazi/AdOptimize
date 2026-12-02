@@ -14,7 +14,7 @@ type Phase = 'waiting' | 'active' | 'timeout' | 'error';
 const ATTEMPTS = 20;
 
 // Returning from checkout proves nothing. Access appears only after the verified webhook updates server state.
-export function CheckoutSuccess() {
+export function CheckoutSuccess({ onboarding = false }: { onboarding?: boolean }) {
   const { user, ready } = useAuthUser();
   const [phase, setPhase] = useState<Phase>('waiting');
 
@@ -29,7 +29,10 @@ export function CheckoutSuccess() {
         if (!active) return;
         if (status.hasAccess) {
           await synchronizeServerSession(user);
-          if (active) setPhase('active');
+          if (active) {
+            if (onboarding) window.location.assign('/welcome?plan=pro');
+            else setPhase('active');
+          }
           return;
         }
         if (++attempts >= ATTEMPTS) { setPhase('timeout'); return; }
@@ -40,7 +43,7 @@ export function CheckoutSuccess() {
     };
     void poll();
     return () => { active = false; if (timer) clearTimeout(timer); };
-  }, [user]);
+  }, [user, onboarding]);
 
   return (
     <main className="min-h-screen bg-[#a9bffc] p-4 flex items-center justify-center font-sans">
@@ -50,7 +53,7 @@ export function CheckoutSuccess() {
           : !user ? (
             <div className="space-y-3">
               <h1 className="text-2xl font-extrabold text-slate-900">Sign in to confirm your payment</h1>
-              <Link href="/sign-up" className="inline-block rounded-full bg-indigo-600 text-white text-sm font-semibold px-6 py-3">Sign in to continue setup</Link>
+              <Link href={onboarding ? '/sign-in?next=%2Fbilling%2Fsuccess%3Fonboarding%3D1' : '/sign-up'} className="inline-block rounded-full bg-indigo-600 text-white text-sm font-semibold px-6 py-3">Sign in to continue setup</Link>
             </div>
           ) : phase === 'active' ? (
             <div className="space-y-4">
@@ -73,6 +76,7 @@ export function CheckoutSuccess() {
                   ? 'If you already paid, do not purchase again. Confirmation can take a little longer; check your billing page shortly or contact support.'
                   : 'Please check your connection and try again from your billing page.'}
               </p>
+              {onboarding && <a href="/billing/success?onboarding=1" className="inline-block mr-4 text-sm font-semibold text-indigo-600 underline">Retry confirmation</a>}
               <Link href="/billing" className="inline-block rounded-full bg-indigo-600 text-white text-sm font-semibold px-6 py-3">Open billing</Link>
             </div>
           )}

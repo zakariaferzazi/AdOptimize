@@ -370,6 +370,14 @@ describe('server-created checkout and portal', () => {
     expect(await subscription('user-a')).toBeNull();
   });
 
+  it('returns signup checkouts to payment confirmation with onboarding marked', async () => {
+    expect((await checkout(request('/api/billing/checkout', { interval: 'monthly', onboarding: true }))).status).toBe(200);
+    expect(mocks.checkout).toHaveBeenCalledWith(expect.objectContaining({
+      success_url: 'https://app.example.test/billing/success?onboarding=1',
+    }));
+    expect((await checkout(request('/api/billing/checkout', { interval: 'monthly', onboarding: 'true' }))).status).toBe(400);
+  });
+
   it('rejects identity, product, amount, and return URL overrides', async () => {
     for (const extra of [{ userId: 'user-b' }, { products: [yearly] }, { amount: 1 }, { success_url: 'https://attacker.test' }]) {
       expect((await checkout(request('/api/billing/checkout', { interval: 'monthly', ...extra }))).status).toBe(400);

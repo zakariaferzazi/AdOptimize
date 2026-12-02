@@ -233,7 +233,7 @@ function PlanStep({ user, status, initial, next }: { user: User; status: Billing
     if (busy) return;
     setBusy(true); setError(null);
     try {
-      await startCheckout(user, interval);
+      await startCheckout(user, interval, true);
     } catch (failure) {
       if (failure instanceof BillingClientError && failure.status === 409) { router.replace('/billing'); return; }
       setError(failure instanceof Error ? failure.message : 'Unable to open checkout.');
@@ -246,7 +246,8 @@ function PlanStep({ user, status, initial, next }: { user: User; status: Billing
     setBusy(true); setError(null);
     try {
       await synchronizeServerSession(user);
-      router.replace(FREE_WORKSPACE_PATHS.includes(next) ? next : '/audit');
+      const destination = FREE_WORKSPACE_PATHS.includes(next) ? next : '/audit';
+      window.location.assign(`/welcome?next=${encodeURIComponent(destination)}`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Unable to open your free audit workspace.');
     } finally { setBusy(false); }
