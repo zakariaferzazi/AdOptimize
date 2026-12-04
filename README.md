@@ -172,8 +172,11 @@ false success.
 ## Daily Telegram statistics
 
 The optional `adoptimize-daily-report` Worker sends one report at **09:00 UTC**
-for the previous UTC calendar day. It runs separately from the website: no
-analytics queries or Telegram requests are added to visitor requests.
+for the previous calendar date. Signups and billing use the UTC day; GA4 traffic
+uses the property's UTC or Morocco (`Africa/Casablanca`) calendar day, which
+may cover different hours. The message labels the Morocco traffic window.
+It runs separately from the website: no analytics queries or Telegram requests
+are added to visitor requests.
 
 The report includes:
 
@@ -222,8 +225,9 @@ Do not configure a webhook or another polling application on this bot:
 1. Verify that your existing GTM container actually sends page views to the
    correct **GA4 property**. This feature reads existing GA4 data; it does not
    install or duplicate a tracking tag or bypass consent.
-2. Set that property's reporting timezone to **UTC**. Use a dedicated website
-   property; the report includes all traffic in the configured property.
+2. Set that property's reporting timezone to **UTC** or **Morocco time**
+   (`Africa/Casablanca`). Use a dedicated website property; the report includes
+   all traffic in the configured property.
    The property ID is numeric, **not** a `G-...` measurement ID.
 3. Create a dedicated Google Cloud service account. Enable **Google Analytics
    Data API** and **Identity Toolkit API** in its project.
@@ -329,8 +333,13 @@ state with:
 npx wrangler d1 execute adoptimize-ai --remote --command "SELECT report_date, state, message_id FROM daily_reports ORDER BY report_date DESC LIMIT 10"
 ```
 
-If a report section is **UNAVAILABLE**, check API enablement, read permissions,
+If a report section is **unavailable**, check API enablement, read permissions,
 credentials, timezone, quotas, pagination limits and provider availability.
+GA4 failures include a safe diagnostic in the Telegram message and Worker logs:
+access failures require GA4 Viewer access for the service-account email and the
+Google Analytics Data API enabled in its Cloud project; timezone failures require
+the GA4 property reporting timezone to be UTC or Morocco time. Check the numeric
+property ID for request failures.
 Other sections still arrive; the partial report is considered delivered and is
 not repeatedly sent. Provider errors are not logged verbatim, to avoid leaking
 tokens, customer details or credential-bearing request URLs.

@@ -1,6 +1,6 @@
 import { generateKeyPairSync, verify } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { collectSignups, collectTraffic, googleAccessToken } from '@/lib/reporting/google';
+import { collectSignups, collectTraffic, GA4ReportError, googleAccessToken } from '@/lib/reporting/google';
 import { collectBilling } from '@/lib/reporting/polar';
 
 const polar = vi.hoisted(() => ({ orders: vi.fn(), subscriptions: vi.fn(), create: vi.fn() }));
@@ -74,7 +74,7 @@ describe('Google reporting sources', () => {
     fetchMock.mockResolvedValue(json(analytics()));
     const result = await collectTraffic(config, 'test-token', '2026-12-01', signal());
     expect(result).toMatchObject({
-      sessions: 120, users: 90, pageViews: 230,
+      timezone: 'UTC', sessions: 120, users: 90, pageViews: 230,
       sources: [{ source: 'google', medium: 'cpc', sessions: 80 }, { source: '(direct)', medium: '(none)', sessions: 40 }],
     });
     const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
@@ -82,24 +82,49 @@ describe('Google reporting sources', () => {
     expect(request.requests[1].dimensions).toEqual([{ name: 'sessionSource' }, { name: 'sessionMedium' }]);
   });
 
+  it('accepts Morocco property time for both reports and keeps the requested calendar date', async () => {
+    const data = analytics();
+    for (const report of data.reports) report.metadata.timeZone = 'Africa/Casablanca';
+    fetchMock.mockResolvedValueOnce(json(data));
+    const result = await collectTraffic(config, 'test-token', '2026-07-01', signal());
+    expect(result).toMatchObject({ timezone: 'Africa/Casablanca', sessions: 120, users: 90 });
+    const request = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(request.requests.map((item: { dateRanges: unknown }) => item.dateRanges))
+      .toEqual([[{ startDate: '2026-07-01', endDate: '2026-07-01' }], [{ startDate: '2026-07-01', endDate: '2026-07-01' }]]);
+  });
+
   it('distinguishes a valid empty GA4 report from unavailable or malformed results', async () => {
     fetchMock.mockResolvedValueOnce(json({ reports: [{ metadata: { timeZone: 'UTC' } }, { metadata: { timeZone: 'UTC' } }] }));
     expect(await collectTraffic(config, 'token', '2026-12-01', signal())).toMatchObject({ users: 0, sessions: 0, sources: [] });
     fetchMock.mockResolvedValueOnce(json({ reports: [] }));
-    await expect(collectTraffic(config, 'token', '2026-12-01', signal())).rejects.toThrow('Missing GA4 reports');
+    await expect(collectTraffic(config, 'token', '2026-12-01', signal())).rejects.toMatchObject({ reason: 'response' });
     fetchMock.mockResolvedValueOnce(json({ error: 'private provider detail' }, 403));
-    await expect(collectTraffic(config, 'token', '2026-12-01', signal())).rejects.toThrow('HTTP 403');
+    await expect(collectTraffic(config, 'token', '2026-12-01', signal())).rejects.toEqual(new GA4ReportError('access'));
   });
 
   it('rejects timezone mismatches and invalid counts instead of reporting misleading totals', async () => {
     const timezone = analytics();
     timezone.reports[0].metadata.timeZone = 'America/New_York';
     fetchMock.mockResolvedValueOnce(json(timezone));
-    await expect(collectTraffic(config, 'token', '2026-12-01', signal())).rejects.toThrow('timezone to UTC');
+    await expect(collectTraffic(config, 'token', '2026-12-01', signal())).rejects.toMatchObject({ reason: 'timezone' });
+    timezone.reports[0].metadata.timeZone = 'Africa/Casablanca';
+    fetchMock.mockResolvedValueOnce(json(timezone));
+    await expect(collectTraffic(config, 'token', '2026-12-01', signal())).rejects.toMatchObject({ reason: 'timezone' });
     const invalid = analytics();
     invalid.reports[0].rows[0].metricValues[0].value = 'NaN';
     fetchMock.mockResolvedValueOnce(json(invalid));
-    await expect(collectTraffic(config, 'token', '2026-12-01', signal())).rejects.toThrow('count');
+    await expect(collectTraffic(config, 'token', '2026-12-01', signal())).rejects.toMatchObject({ reason: 'response' });
+  });
+
+  it('classifies GA4 setup, quota, and network failures without exposing provider details', async () => {
+    await expect(collectTraffic({ ...config, GA4_PROPERTY_ID: '' }, 'token', '2026-12-01', signal()))
+      .rejects.toMatchObject({ reason: 'configuration' });
+    fetchMock.mockResolvedValueOnce(json({ error: 'private detail' }, 404));
+    await expect(collectTraffic(config, 'token', '2026-12-01', signal())).rejects.toMatchObject({ reason: 'request' });
+    fetchMock.mockResolvedValueOnce(json({ error: 'private detail' }, 429));
+    await expect(collectTraffic(config, 'token', '2026-12-01', signal())).rejects.toMatchObject({ reason: 'quota' });
+    fetchMock.mockRejectedValueOnce(new Error('secret URL'));
+    await expect(collectTraffic(config, 'token', '2026-12-01', signal())).rejects.toEqual(new GA4ReportError('network'));
   });
 
   it('discloses GA4 thresholding and sampled data', async () => {

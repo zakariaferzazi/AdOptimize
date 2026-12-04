@@ -1,5 +1,5 @@
 import type { D1Database } from '../lib/store/d1';
-import { collectSignups, collectTraffic, googleAccessToken, type GoogleReportConfig, type TrafficReport } from '../lib/reporting/google';
+import { collectSignups, collectTraffic, GA4_FAILURE_MESSAGES, GA4ReportError, googleAccessToken, type GA4Failure, type GoogleReportConfig, type TrafficReport } from '../lib/reporting/google';
 import { collectBilling, type BillingReport, type PolarReportConfig } from '../lib/reporting/polar';
 
 export interface ReportEnv extends GoogleReportConfig, PolarReportConfig {
@@ -12,6 +12,7 @@ interface ReportParts {
   date: string;
   sandbox: boolean;
   traffic?: TrafficReport;
+  trafficFailure?: GA4Failure;
   signups?: number;
   billing?: BillingReport;
 }
@@ -28,44 +29,44 @@ function safeLabel(value: string): string {
 
 export function formatReport(parts: ReportParts): string {
   const { traffic, billing } = parts;
+  const moroccoTraffic = traffic?.timezone === 'Africa/Casablanca';
   return [
     `AdOptimize | Daily report${parts.sandbox ? ' [SANDBOX BILLING]' : ''}`,
-    `${parts.date} | 00:00-24:00 UTC`,
+    `${parts.date} | ${moroccoTraffic ? 'Signups and billing: ' : ''}00:00-24:00 UTC`,
     '',
-    'TRAFFIC | GA4',
     ...(traffic ? [
-      `Visits (sessions): ${traffic.sessions}`,
-      `Unique visitors (total users): ${traffic.users}`,
-      `Page views: ${traffic.pageViews}`,
-      '',
-      'TOP SOURCES | sessions',
-      ...(traffic.sources.length ? traffic.sources.map((row) => `${safeLabel(row.source)} / ${safeLabel(row.medium)}: ${row.sessions}`) : ['No tracked traffic.']),
-      ...traffic.warnings,
-    ] : ['UNAVAILABLE: check GA4 configuration and Worker logs.']),
+      ...(moroccoTraffic ? ['📅 Traffic: 00:00-24:00 Morocco time'] : []),
+      `👀 Visits (sessions): ${traffic.sessions}`,
+      `👤 Unique visitors: ${traffic.users}`,
+      `📄 Page views: ${traffic.pageViews}`,
+      ...(traffic.sources.length
+        ? traffic.sources.map((row) => `🌐 ${safeLabel(row.source)} / ${safeLabel(row.medium)}: ${row.sessions} sessions`)
+        : ['🌐 Traffic sources: no tracked traffic.']),
+      ...traffic.warnings.map((warning) => `⚠️ ${warning}`),
+    ] : [`⚠️ Traffic unavailable: ${parts.trafficFailure ? GA4_FAILURE_MESSAGES[parts.trafficFailure] : 'check GA4 configuration and Worker logs.'}`]),
     '',
-    'SIGNUPS | Firebase account creation',
-    parts.signups === undefined ? 'UNAVAILABLE: check Google permissions and Worker logs.' : `New accounts: ${parts.signups}`,
+    parts.signups === undefined ? '⚠️ Signups unavailable: check Google permissions and Worker logs.' : `📝 New accounts: ${parts.signups}`,
     '',
-    'SUBSCRIPTIONS | Polar',
     ...(billing ? [
-      `New paid subscriptions (initial orders): ${billing.newPaid}`,
-      `Cancellation requests: ${billing.cancellations}`,
-      `Active paid subscriptions now: ${billing.active}`,
-      `Of those, scheduled to cancel: ${billing.pendingCancellation}`,
-      `Paid orders created that day: ${billing.paidOrders}`,
-      `Revenue*: ${billing.revenue.length ? billing.revenue.map((item) => `${item.currency} ${(item.cents / 100).toFixed(2)}`).join(', ') : '0 (no paid orders)'}`,
-      '*Paid orders created that day, paid by report time; after discounts, excluding tax, before fees/refunds. Not cash received that day.',
-    ] : ['UNAVAILABLE: check Polar configuration and Worker logs.']),
-    '',
-    'GA4 excludes known bots, not all bots. Consent/ad blockers affect coverage; daily data can change for 48 hours. Unique visitors are estimates.',
-    'Signups include Free and Pro accounts still present in Firebase at report time; deleted accounts are not counted. Active subscriptions are a delivery-time snapshot.',
+      `💳 New paid subscriptions: ${billing.newPaid}`,
+      `❌ Cancellation requests: ${billing.cancellations}`,
+      `✅ Active paid subscriptions: ${billing.active}`,
+      `⏳ Scheduled to cancel: ${billing.pendingCancellation}`,
+      `🛒 Paid orders created that day: ${billing.paidOrders}`,
+      `💰 Revenue: ${billing.revenue.length ? billing.revenue.map((item) => `${item.currency} ${(item.cents / 100).toFixed(2)}`).join(', ') : '0 (no paid orders)'}`,
+    ] : ['⚠️ Subscriptions unavailable: check Polar configuration and Worker logs.']),
   ].join('\n');
 }
 
-async function source<T>(name: string, collect: () => Promise<T>): Promise<T | undefined> {
+async function source<T>(name: string, collect: () => Promise<T>, onGA4Failure?: (reason: GA4Failure) => void): Promise<T | undefined> {
   try { return await collect(); }
-  catch {
-    console.error(`[Daily report] ${name} unavailable. Check source configuration, permissions, quotas and response format.`);
+  catch (error) {
+    if (error instanceof GA4ReportError && onGA4Failure) {
+      onGA4Failure(error.reason);
+      console.error(`[Daily report] ${name} unavailable: ${GA4_FAILURE_MESSAGES[error.reason]}`);
+    } else {
+      console.error(`[Daily report] ${name} unavailable. Check source configuration, permissions, quotas and response format.`);
+    }
     return undefined;
   }
 }
@@ -91,12 +92,13 @@ export async function deliverDailyReport(env: ReportEnv, scheduledTime: number):
   try {
     const signal = AbortSignal.timeout(240000);
     const token = source('Google authorization', () => googleAccessToken(env, signal));
+    let trafficFailure: GA4Failure | undefined;
     const [traffic, signups, billing] = await Promise.all([
       source('GA4 traffic', async () => {
         const access = await token;
         if (!access) throw new Error('Google authorization unavailable.');
         return collectTraffic(env, access, date, signal);
-      }),
+      }, (reason) => { trafficFailure = reason; }),
       source('Firebase signups', async () => {
         const access = await token;
         if (!access) throw new Error('Google authorization unavailable.');
@@ -104,7 +106,7 @@ export async function deliverDailyReport(env: ReportEnv, scheduledTime: number):
       }),
       source('Polar billing', () => collectBilling(env, start, end, now, signal)),
     ]);
-    const text = formatReport({ date, sandbox: env.REPORT_POLAR_ENVIRONMENT === 'sandbox', traffic, signups, billing });
+    const text = formatReport({ date, sandbox: env.REPORT_POLAR_ENVIRONMENT === 'sandbox', traffic, trafficFailure, signups, billing });
     const lock = await env.DB.prepare(`UPDATE daily_reports SET state = 'sending', updated_at = ?
       WHERE report_date = ? AND attempt_id = ? AND state = 'collecting' AND lease_until >= ? RETURNING report_date`)
       .bind(Date.now(), date, attempt, Date.now()).first();

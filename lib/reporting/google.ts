@@ -7,6 +7,7 @@ export interface GoogleReportConfig {
 }
 
 export interface TrafficReport {
+  timezone: 'UTC' | 'Africa/Casablanca';
   sessions: number;
   users: number;
   pageViews: number;
@@ -14,12 +15,36 @@ export interface TrafficReport {
   warnings: string[];
 }
 
+export const GA4_FAILURE_MESSAGES = {
+  configuration: 'Check the numeric GA4 property ID.',
+  access: 'Check GA4 Viewer access for the service account and enable the Google Analytics Data API.',
+  request: 'Check the GA4 property ID and Data API configuration.',
+  quota: 'GA4 quota exceeded; try again later.',
+  timezone: 'Check that the GA4 property reporting timezone is UTC or Morocco time.',
+  response: 'GA4 returned an unexpected response; check Worker logs.',
+  network: 'Could not reach GA4; check Worker logs.',
+} as const;
+
+export type GA4Failure = keyof typeof GA4_FAILURE_MESSAGES;
+
+export class GA4ReportError extends Error {
+  constructor(public readonly reason: GA4Failure) {
+    super(GA4_FAILURE_MESSAGES[reason]);
+  }
+}
+
+class GoogleHttpError extends Error {
+  constructor(public readonly status: number) {
+    super(`Google API returned HTTP ${status}.`);
+  }
+}
+
 async function googleJson(url: string, signal: AbortSignal, init?: RequestInit): Promise<unknown> {
   const response = await fetch(url, {
     ...init,
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
   });
-  if (!response.ok) throw new Error(`Google API returned HTTP ${response.status}.`);
+  if (!response.ok) throw new GoogleHttpError(response.status);
   return response.json();
 }
 
@@ -83,8 +108,10 @@ function analyticsRows(report: Record<string, unknown>): AnalyticsRow[] {
 }
 
 export async function collectTraffic(config: GoogleReportConfig, token: string, date: string, signal: AbortSignal): Promise<TrafficReport> {
-  if (!/^\d+$/.test(config.GA4_PROPERTY_ID)) throw new Error('GA4 property ID is not configured.');
-  const data = object(await googleJson(
+  if (!/^\d+$/.test(config.GA4_PROPERTY_ID)) throw new GA4ReportError('configuration');
+  let response: unknown;
+  try {
+    response = await googleJson(
     `https://analyticsdata.googleapis.com/v1beta/properties/${config.GA4_PROPERTY_ID}:batchRunReports`,
     signal,
     {
@@ -106,15 +133,38 @@ export async function collectTraffic(config: GoogleReportConfig, token: string, 
         ],
       }),
     },
-  ));
+    );
+  } catch (error) {
+    if (error instanceof GoogleHttpError) {
+      if (error.status === 401 || error.status === 403) throw new GA4ReportError('access');
+      if (error.status === 400 || error.status === 404) throw new GA4ReportError('request');
+      if (error.status === 429) throw new GA4ReportError('quota');
+    }
+    throw new GA4ReportError('network');
+  }
+  try {
+    return parseTraffic(response);
+  } catch (error) {
+    if (error instanceof GA4ReportError) throw error;
+    throw new GA4ReportError('response');
+  }
+}
+
+function parseTraffic(response: unknown): TrafficReport {
+  const data = object(response);
   if (!Array.isArray(data.reports) || data.reports.length !== 2) throw new Error('Missing GA4 reports.');
   const reports = data.reports.map(object);
   const warnings = new Set<string>();
+  let timezone: TrafficReport['timezone'] | undefined;
   for (const report of reports) {
     const metadata = object(report.metadata);
-    if (!['UTC', 'Etc/UTC', 'GMT', 'Etc/GMT'].includes(String(metadata.timeZone))) {
-      throw new Error('Set the GA4 property reporting timezone to UTC.');
+    const reportTimezone = metadata.timeZone === 'Africa/Casablanca'
+      ? 'Africa/Casablanca'
+      : ['UTC', 'Etc/UTC', 'GMT', 'Etc/GMT'].includes(String(metadata.timeZone)) ? 'UTC' : undefined;
+    if (!reportTimezone || (timezone && timezone !== reportTimezone)) {
+      throw new GA4ReportError('timezone');
     }
+    timezone = reportTimezone;
     if (metadata.subjectToThresholding) warnings.add('GA4 privacy thresholds may limit the results.');
     if (metadata.dataLossFromOtherRow) warnings.add('GA4 grouped some traffic into an (other) row.');
     if (Array.isArray(metadata.samplingMetadatas) && metadata.samplingMetadatas.length) warnings.add('GA4 results are sampled.');
@@ -123,7 +173,9 @@ export async function collectTraffic(config: GoogleReportConfig, token: string, 
   if (totals.length > 1) throw new Error('Invalid GA4 totals.');
   const metrics = totals[0]?.metricValues;
   if (totals.length && metrics?.length !== 3) throw new Error('Missing GA4 totals.');
+  if (!timezone) throw new GA4ReportError('timezone');
   return {
+    timezone,
     sessions: metrics ? count(metrics[0].value) : 0,
     users: metrics ? count(metrics[1].value) : 0,
     pageViews: metrics ? count(metrics[2].value) : 0,

@@ -3,9 +3,11 @@ import { getPlatformProxy } from 'wrangler';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deliverDailyReport, formatReport, reportWindow, type ReportEnv } from '@/workers/daily-report';
 import type { D1Database } from '@/lib/store/d1';
+import { GA4ReportError } from '@/lib/reporting/google';
 
 const sources = vi.hoisted(() => ({ token: vi.fn(), traffic: vi.fn(), signups: vi.fn(), billing: vi.fn() }));
-vi.mock('@/lib/reporting/google', () => ({
+vi.mock('@/lib/reporting/google', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/reporting/google')>(),
   googleAccessToken: sources.token, collectTraffic: sources.traffic, collectSignups: sources.signups,
 }));
 vi.mock('@/lib/reporting/polar', () => ({ collectBilling: sources.billing }));
@@ -16,7 +18,7 @@ let env: ReportEnv;
 const time = Date.parse('2026-12-02T09:00:00Z');
 const fetchMock = vi.fn<typeof fetch>();
 const billing = { newPaid: 2, cancellations: 1, active: 10, pendingCancellation: 1, paidOrders: 3, revenue: [{ currency: 'USD', cents: 8700 }] };
-const traffic = { sessions: 100, users: 80, pageViews: 150, sources: [{ source: 'google', medium: 'cpc', sessions: 40 }], warnings: [] };
+const traffic = { timezone: 'UTC' as const, sessions: 100, users: 80, pageViews: 150, sources: [{ source: 'google', medium: 'cpc', sessions: 40 }], warnings: [] };
 const delivered = () => Response.json({ ok: true, result: { message_id: 123 } });
 const state = () => db.prepare('SELECT state, message_id FROM daily_reports').first<{ state: string; message_id: number | null }>();
 
@@ -63,9 +65,12 @@ describe('daily Telegram report', () => {
     expect(await state()).toEqual({ state: 'sent', message_id: 123 });
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
     expect(body.text).toContain('2026-12-01 | 00:00-24:00 UTC');
-    expect(body.text).toContain('Unique visitors (total users): 80');
+    expect(body.text).toContain('👤 Unique visitors: 80');
     expect(body.text).toContain('New accounts: 5');
-    expect(body.text).toContain('Revenue*: USD 87.00');
+    expect(body.text).toContain('💰 Revenue: USD 87.00');
+    expect(body.text).not.toContain('TRAFFIC | GA4');
+    expect(body.text).not.toContain('GA4 excludes known bots');
+    expect(body.text).not.toContain('Not cash received that day');
     expect(body.chat_id).toBe('12345');
     expect(body.parse_mode).toBeUndefined();
   });
@@ -74,10 +79,28 @@ describe('daily Telegram report', () => {
     sources.traffic.mockRejectedValueOnce(new Error('credential-do-not-log'));
     await deliverDailyReport(env, time);
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
-    expect(body.text).toContain('UNAVAILABLE: check GA4');
+    expect(body.text).toContain('Traffic unavailable: check GA4');
     expect(body.text).not.toContain('Visits (sessions): 0');
     expect(body.text).toContain('New accounts: 5');
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('credential-do-not-log');
+  });
+
+  it('shows actionable GA4 errors without exposing provider details', async () => {
+    sources.traffic.mockRejectedValueOnce(new GA4ReportError('access'));
+    await deliverDailyReport(env, time);
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(body.text).toContain('Check GA4 Viewer access');
+    expect(vi.mocked(console.error)).toHaveBeenCalledWith(expect.stringContaining('enable the Google Analytics Data API'));
+  });
+
+  it('labels Morocco traffic separately from UTC signups and billing', () => {
+    const text = formatReport({
+      date: '2026-07-01', sandbox: false, signups: 1, billing,
+      traffic: { ...traffic, timezone: 'Africa/Casablanca' },
+    });
+    expect(text).toContain('2026-07-01 | Signups and billing: 00:00-24:00 UTC');
+    expect(text).toContain('📅 Traffic: 00:00-24:00 Morocco time');
+    expect(text).toContain('👀 Visits (sessions): 100');
   });
 
   it('recovers expired collection leases, but never repeats an in-flight send', async () => {
@@ -122,11 +145,11 @@ describe('daily Telegram report', () => {
     expect(sources.traffic).not.toHaveBeenCalled();
     expect(sources.signups).not.toHaveBeenCalled();
     const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
-    expect(body.text).toContain('UNAVAILABLE: check Google permissions');
+    expect(body.text).toContain('Signups unavailable: check Google permissions');
     expect(body.text).not.toContain('New accounts: 0');
   });
 
-  it('keeps bounded, untrusted source labels within Telegram limits and labels sandbox and revenue semantics', () => {
+  it('keeps bounded, untrusted source labels within Telegram limits and labels sandbox billing', () => {
     const text = formatReport({
       date: '2026-12-01', sandbox: true, billing, signups: 0,
       traffic: {
@@ -138,6 +161,6 @@ describe('daily Telegram report', () => {
     expect(text.length).toBeLessThanOrEqual(4096);
     expect(text).not.toContain('untrusted\nsource');
     expect(text).toContain('[SANDBOX BILLING]');
-    expect(text).toContain('Not cash received that day');
+    expect(text).not.toContain('Not cash received that day');
   });
 });
