@@ -10,12 +10,12 @@
     "crons": ["0,15,30,45 9 * * *"]
   },
   "vars": {
-    "GA4_PROPERTY_ID": "",
-    "FIREBASE_PROJECT_ID": "",
+    "GA4_PROPERTY_ID": "566193845",
+    "FIREBASE_PROJECT_ID": "gen-lang-client-0289010496",
     "REPORT_POLAR_ENVIRONMENT": "production",
-    "REPORT_POLAR_ORGANIZATION_ID": "",
-    "REPORT_POLAR_PRODUCT_MONTHLY_ID": "",
-    "REPORT_POLAR_PRODUCT_YEARLY_ID": ""
+    "REPORT_POLAR_ORGANIZATION_ID": "4a579439-dd2c-47ad-acc4-7d5ae9c2bdbd",
+    "REPORT_POLAR_PRODUCT_MONTHLY_ID": "bdef1a27-dee2-4690-918f-a8b364fce3d4",
+    "REPORT_POLAR_PRODUCT_YEARLY_ID": "26a3f481-558e-464c-ba96-e30dc1fee445"
   },
   "d1_databases": [
     {
