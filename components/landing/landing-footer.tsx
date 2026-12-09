@@ -96,6 +96,10 @@ export function LandingFooter() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="https://foundrlist.com/api/badge/adoptimize" alt="Featured on FoundrList" width="150" height="48" loading="lazy" decoding="async" />
         </a>
+        <a href="https://programmerneeds.com/tools/adoptimize?utm_source=maker-site&amp;utm_medium=badge&amp;utm_campaign=adoptimize" target="_blank" rel="nofollow noopener" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://programmerneeds.com/api/badge/adoptimize?v=10" alt="Find AdOptimize on ProgrammerNeeds" width="220" height="54" loading="lazy" decoding="async" />
+        </a>
       </div>
     </footer>
   );
