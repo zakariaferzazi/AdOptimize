@@ -31,7 +31,6 @@ export function buildLlmsTxt(): string {
     `- [Pricing](${absoluteUrl('/pricing')}): Pro Monthly and Pro Yearly plans`,
     `- [Features](${absoluteUrl('/features')}): analysis, campaign creation, budgets, bidding, keywords and approvals`,
     `- [Security](${absoluteUrl('/security')}): Google authorization and how connection credentials are handled`,
-    `- [Service providers](${absoluteUrl('/subprocessors')}): providers used to run the service`,
     `- [FAQ](${absoluteUrl('/faq')}): subscriptions, Google Ads connections, approvals, billing and cancellation`,
     '',
     '## Comparisons',

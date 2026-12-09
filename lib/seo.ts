@@ -28,6 +28,7 @@ export const PRIVATE_ROUTES = [
   ...AUTH_ROUTES,
 ] as const;
 
+export const AUTH_ROBOTS: NonNullable<Metadata['robots']> = { index: false, follow: true };
 export const PRIVATE_ROBOTS: NonNullable<Metadata['robots']> = { index: false, follow: false };
 
 export function getSiteUrl(): string {
@@ -35,7 +36,7 @@ export function getSiteUrl(): string {
 }
 
 export function absoluteUrl(path: string): string {
-  return path === '/' ? getSiteUrl() : `${getSiteUrl()}${path}`;
+  return path === '/' ? `${getSiteUrl()}/` : `${getSiteUrl()}${path}`;
 }
 
 interface PageMetadataInput {

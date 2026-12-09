@@ -17,7 +17,6 @@ const STATIC_ROUTES: string[] = [
   '/about',
   '/contact',
   '/security',
-  '/subprocessors',
   '/privacy-policy',
   '/terms-of-service',
   '/refund-policy',

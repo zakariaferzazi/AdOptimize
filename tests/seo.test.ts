@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  useSearchParams: () => new URLSearchParams('next=%2Faudit&plan=yearly'),
   notFound: () => { throw new Error('NEXT_NOT_FOUND'); },
 }));
 import sitemap from '@/app/sitemap';
@@ -18,9 +19,14 @@ import { PSEO_FEATURES } from '@/lib/pseo-data';
 import FeaturesPage from '@/app/features/page';
 import FeatureDetailPage, { generateMetadata as featureMetadata } from '@/app/features/[slug]/page';
 import PricingPage from '@/app/pricing/page';
-import ComparisonDetailPage, { generateStaticParams as comparisonParams } from '@/app/compare/[slug]/page';
-import BlogPostPage, { generateStaticParams as blogParams } from '@/app/blog/[slug]/page';
+import HomePage from '@/app/page';
+import SignInPage, { metadata as signInMetadata } from '@/app/sign-in/page';
+import SignUpPage, { metadata as signUpMetadata } from '@/app/sign-up/page';
+import { AuthFlow } from '@/components/auth/auth-flow';
+import ComparisonDetailPage, { generateMetadata as comparisonMetadata, generateStaticParams as comparisonParams } from '@/app/compare/[slug]/page';
+import BlogPostPage, { generateMetadata as blogMetadata, generateStaticParams as blogParams } from '@/app/blog/[slug]/page';
 import ToolDetailPage, { generateMetadata as toolMetadata } from '@/app/tools/[slug]/page';
+import SolutionDetailPage from '@/app/solutions/[slug]/page';
 import { FREE_PLAN_SUMMARY } from '@/lib/plans';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -29,6 +35,7 @@ describe('search indexing', () => {
   it('lists only public, absolute URLs in the sitemap, including the blog and comparisons', () => {
     const urls = sitemap().map((entry) => entry.url);
     expect(new Set(urls).size).toBe(urls.length);
+    expect(urls).toContain('https://adoptimize.app/');
     for (const route of PRIVATE_ROUTES) {
       expect(urls.some((url) => url === `https://adoptimize.app${route}` || url.startsWith(`https://adoptimize.app${route}/`))).toBe(false);
     }
@@ -46,10 +53,43 @@ describe('search indexing', () => {
     expect(rules.sitemap).toBe('https://adoptimize.app/sitemap.xml');
   });
 
+  it('keeps authentication pages noindex but followable, canonical, and out of the sitemap', () => {
+    const urls = sitemap().map((entry) => entry.url);
+    for (const [route, metadata] of [['/sign-in', signInMetadata], ['/sign-up', signUpMetadata]] as const) {
+      expect(metadata.robots).toMatchObject({ index: false, follow: true });
+      expect(metadata.alternates?.canonical).toBe(`https://adoptimize.app${route}`);
+      expect(urls).not.toContain(`https://adoptimize.app${route}`);
+    }
+    expect(SignInPage).toBeDefined();
+    expect(SignUpPage).toBeDefined();
+  });
+
+  it('renders clear auth headings and helpful links without dropping the next destination', () => {
+    const signInHtml = renderToStaticMarkup(React.createElement(AuthFlow, { mode: 'sign-in' }));
+    const signUpHtml = renderToStaticMarkup(React.createElement(AuthFlow, { mode: 'sign-up' }));
+    expect(signInHtml).toContain('<h1');
+    expect(signInHtml).toContain('Sign in to AdOptimize');
+    expect(signUpHtml).toContain('Create your AdOptimize account');
+    for (const html of [signInHtml, signUpHtml]) {
+      expect(html).toContain('href="/"');
+      expect(html).toContain('href="/pricing"');
+      expect(html).toContain('href="/contact"');
+      expect(html).toContain('next=%2Faudit&amp;plan=yearly');
+    }
+  });
+
+  it('removes the subprocessors route and all public sitemap references', () => {
+    const urls = sitemap().map((entry) => entry.url);
+    expect(urls).not.toContain('https://adoptimize.app/subprocessors');
+    expect(buildLlmsTxt()).not.toContain('/subprocessors');
+    expect(existsSync(join(process.cwd(), 'app', 'subprocessors', 'page.tsx'))).toBe(false);
+  });
+
   it('marks private pages noindex and gives public pages an absolute canonical URL', () => {
     const publicMeta = buildPageMetadata({ title: 'Pricing', description: 'Plans', path: '/pricing' });
     expect(publicMeta.alternates?.canonical).toBe('https://adoptimize.app/pricing');
     expect(publicMeta.robots).toBeUndefined();
+    expect(buildPageMetadata({ title: 'Home', description: 'Home page', path: '/' }).alternates?.canonical).toBe('https://adoptimize.app/');
   });
 });
 
@@ -105,9 +145,53 @@ describe('answer engine (GEO) content', () => {
       expect(html).not.toMatch(/50% cheaper clicks|no account connection required|dashboard preview/);
     }
   });
+
+  it('uses concise unbranded metadata titles for the reported blog pages', async () => {
+    const expectedTitles: Record<string, string> = {
+      'adwords-quality-score-checker': 'Google Ads Quality Score Checker Guide',
+      'optmyzr-vs-adoptimize': 'Optmyzr vs AdOptimize: Pricing & Features',
+      'pace-vs-adoptimize': 'Pace vs AdOptimize: Pacing or Campaign Work?',
+      'wordstream-vs-adoptimize': 'WordStream Advisor vs AdOptimize: Pricing Compared',
+      'google-ads-audit-tool': 'Choosing a Google Ads Audit Tool',
+      'find-wasted-google-ads-spend': 'How to Find Wasted Google Ads Spend',
+    };
+    for (const [slug, title] of Object.entries(expectedTitles)) {
+      const metadata = await blogMetadata({ params: Promise.resolve({ slug }) });
+      expect(metadata.title).toBe(title);
+      expect(String(metadata.title)).not.toMatch(/\|\s*AdOptimize/i);
+      expect(String(metadata.title).length).toBeLessThan(60);
+    }
+    const wordstreamCompare = await comparisonMetadata({ params: Promise.resolve({ slug: 'wordstream-alternative' }) });
+    expect(wordstreamCompare.title).toBe('WordStream Advisor Alternative: Pricing & Features');
+    expect(String(wordstreamCompare.title).length).toBeLessThan(60);
+  });
+
+  it('adds contextual links to the listed tools, solutions, guide, and agency comparison', async () => {
+    vi.stubGlobal('React', React);
+    for (const slug of ['wasted-spend-estimator', 'cpa-calculator', 'roas-calculator', 'negative-keywords-finder']) {
+      const html = renderToStaticMarkup(await ToolDetailPage({ params: Promise.resolve({ slug }) }));
+      expect(html).toContain('Related resources');
+      expect(html).not.toContain('href="/subprocessors"');
+      expect(html).toContain('"@type":"WebPage"');
+      expect(html).not.toMatch(/"@type":"(?:SoftwareApplication|WebApplication)"/);
+    }
+    for (const slug of ['agencies', 'ecommerce', 'software', 'b2b']) {
+      const html = renderToStaticMarkup(await SolutionDetailPage({ params: Promise.resolve({ slug }) }));
+      expect(html).toContain('Related resources');
+    }
+    const agencySolution = renderToStaticMarkup(await SolutionDetailPage({ params: Promise.resolve({ slug: 'agencies' }) }));
+    expect(agencySolution).toContain('href="/compare/google-ads-agency-vs-software"');
+  });
 });
 
 describe('structured data and content', () => {
+  it('uses the global organization and website schema without an unrated app schema on the homepage', () => {
+    vi.stubGlobal('React', React);
+    const homeHtml = renderToStaticMarkup(React.createElement(HomePage));
+    expect(homeHtml).not.toMatch(/"@type":"(?:SoftwareApplication|WebApplication)"/);
+    expect(homeHtml).not.toMatch(/aggregateRating|ratingValue/);
+  });
+
   it('publishes no aggregate rating and includes only the verified founder social profile', () => {
     const schema = JSON.stringify(buildGlobalSchema());
     expect(schema).not.toMatch(/aggregateRating|ratingValue/);
@@ -124,18 +208,29 @@ describe('structured data and content', () => {
       expect(String(meta.title)).not.toMatch(/AdOptimize.*AdOptimize/);
       const detailHtml = renderToStaticMarkup(await FeatureDetailPage({ params: Promise.resolve({ slug: feature.slug }) }));
       expect(detailHtml).toContain('BreadcrumbList');
+      expect(detailHtml).toContain('"@type":"WebPage"');
+      expect(detailHtml).not.toContain('"@type":"SoftwareApplication"');
       expect(detailHtml).not.toContain('href="/dashboard"');
     }
   });
 
-  it('uses SoftwareApplication structured data with image and accurate plan pricing on /pricing', () => {
+  it('uses an OfferCatalog with visible plan prices and no unrated SoftwareApplication markup', () => {
     vi.stubGlobal('React', React);
     const pricingHtml = renderToStaticMarkup(React.createElement(PricingPage));
-    expect(pricingHtml).toContain('"@type":"SoftwareApplication"');
-    expect(pricingHtml).toContain('auth_panel.png');
+    expect(pricingHtml).toContain('"@type":"OfferCatalog"');
+    expect(pricingHtml).not.toContain('"@type":"SoftwareApplication"');
     expect(pricingHtml).toContain('"price":"0"');
     expect(pricingHtml).toContain('"price":"29.00"');
     expect(pricingHtml).toContain('"price":"99.00"');
+  });
+
+  it('uses informative feature descriptions for the two reported metadata pages', async () => {
+    for (const slug of ['automated-ad-safeguards', 'audit-log-rollback-trail']) {
+      const metadata = await featureMetadata({ params: Promise.resolve({ slug }) });
+      expect(metadata.description).toBeTruthy();
+      expect(String(metadata.description).length).toBeGreaterThanOrEqual(140);
+      expect(String(metadata.description).length).toBeLessThanOrEqual(160);
+    }
   });
 
   it('does not ship any aggregate rating markup from app routes', () => {

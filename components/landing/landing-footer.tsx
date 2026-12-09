@@ -23,7 +23,6 @@ const columns = [
       { href: '/about', label: 'About' },
       { href: '/contact', label: 'Contact' },
       { href: '/security', label: 'Security' },
-      { href: '/subprocessors', label: 'Subprocessors' },
     ],
   },
   {

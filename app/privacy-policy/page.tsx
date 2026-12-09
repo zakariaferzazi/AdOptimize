@@ -92,7 +92,7 @@ export default function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-bold text-slate-900">4. Service providers</h2>
             <p>We use service providers to operate the product. These may include Firebase/Google for identity and selected application storage, Cloudflare for hosting and D1-backed records, Google Ads for connected account data and operations, Polar for payments and billing, and OpenRouter with configured AI model providers for AI reasoning.</p>
-            <p>See the <Link href="/subprocessors" className="font-semibold text-[#6D28D9] underline">Service Providers page</Link>. The list and any required agreements or transfer mechanisms should be reviewed if providers or processing locations change.</p>
+            <p>Our service providers and the categories of processing are described above. Provider details and applicable data-processing arrangements should be reviewed when infrastructure or model providers change.</p>
           </section>
 
           <section className="space-y-3">

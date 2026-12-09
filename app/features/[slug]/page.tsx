@@ -2,8 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PSEO_FEATURES } from '@/lib/pseo-data';
-import { absoluteUrl, buildPageMetadata, DEFAULT_OG_IMAGE, serializeJsonLd, SITE_NAME } from '@/lib/seo';
-import { FREE_PLAN_SUMMARY } from '@/lib/plans';
+import { absoluteUrl, buildPageMetadata, serializeJsonLd, SITE_NAME } from '@/lib/seo';
 import {
   ArrowRight,
   CheckCircle2,
@@ -52,18 +51,11 @@ export default async function FeatureDetailPage({ params }: FeaturePageProps) {
     '@context': 'https://schema.org',
     '@graph': [
       {
-        '@type': 'SoftwareApplication',
-        name: `AdOptimize ${feature.title}`,
+        '@type': 'WebPage',
+        name: feature.title,
         url: featureUrl,
-        image: absoluteUrl(DEFAULT_OG_IMAGE),
-        applicationCategory: 'BusinessApplication',
-        operatingSystem: 'Web',
-        offers: [
-          { '@type': 'Offer', name: 'Free — AI Ads Audit', price: '0', priceCurrency: 'USD', description: FREE_PLAN_SUMMARY, url: absoluteUrl('/tools/google-ads-audit') },
-          { '@type': 'Offer', name: 'Pro Monthly', price: '29.00', priceCurrency: 'USD', availability: 'https://schema.org/InStock', url: absoluteUrl('/pricing') },
-          { '@type': 'Offer', name: 'Pro Yearly', price: '99.00', priceCurrency: 'USD', availability: 'https://schema.org/InStock', url: absoluteUrl('/pricing') },
-        ],
         description: feature.metaDescription,
+        isPartOf: { '@type': 'WebSite', name: 'AdOptimize', url: absoluteUrl('/') },
       },
       {
         '@type': 'BreadcrumbList',

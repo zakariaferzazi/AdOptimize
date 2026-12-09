@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { MarketingFooter, MarketingHeader } from '@/components/marketing/marketing-chrome';
 import { PlanCta } from '@/components/billing/plan-cta';
 import { ProPlanFeatures } from '@/components/billing/pro-plan-features';
-import { absoluteUrl, buildPageMetadata, DEFAULT_OG_IMAGE, serializeJsonLd } from '@/lib/seo';
+import { absoluteUrl, buildPageMetadata, serializeJsonLd } from '@/lib/seo';
 import { FREE_PLAN_SUMMARY } from '@/lib/plans';
 import { LandingPrimaryCta } from '@/components/landing/session-cta';
 
@@ -48,14 +48,10 @@ const pricingFaqSchema = {
 
 const pricingSchema = {
   '@context': 'https://schema.org',
-  '@type': 'SoftwareApplication',
-  name: 'AdOptimize',
-  applicationCategory: 'BusinessApplication',
-  operatingSystem: 'Web',
-  description: 'Free Google Ads audits and Pro AI marketing agent with approval before supported changes are applied.',
-  image: absoluteUrl(DEFAULT_OG_IMAGE),
+  '@type': 'OfferCatalog',
+  name: 'AdOptimize plans',
   url: absoluteUrl('/pricing'),
-  offers: [
+  itemListElement: [
     { '@type': 'Offer', name: 'Free — AI Ads Audit', price: '0', priceCurrency: 'USD', description: FREE_PLAN_SUMMARY, url: absoluteUrl('/tools/google-ads-audit') },
     { '@type': 'Offer', name: 'Pro Monthly', price: '29.00', priceCurrency: 'USD', availability: 'https://schema.org/InStock', url: absoluteUrl('/pricing') },
     { '@type': 'Offer', name: 'Pro Yearly', price: '99.00', priceCurrency: 'USD', availability: 'https://schema.org/InStock', url: absoluteUrl('/pricing') },

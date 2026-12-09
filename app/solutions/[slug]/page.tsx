@@ -29,6 +29,28 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
+const relatedResources: Record<string, { href: string; label: string }[]> = {
+  agencies: [
+    { href: '/compare/google-ads-agency-vs-software', label: 'Compare agency services with Google Ads software' },
+    { href: '/solutions/software', label: 'Explore Google Ads management for software teams' },
+    { href: '/solutions/b2b', label: 'Review the B2B lead-generation playbook' },
+  ],
+  ecommerce: [
+    { href: '/tools/roas-calculator', label: 'Calculate a target ROAS for your campaigns' },
+    { href: '/solutions/agencies', label: 'See how agencies can review client accounts' },
+  ],
+  software: [
+    { href: '/solutions/b2b', label: 'Explore the B2B lead-generation playbook' },
+    { href: '/solutions/agencies', label: 'See Google Ads workflows for agencies' },
+    { href: '/tools/cpa-calculator', label: 'Calculate cost per acquisition' },
+  ],
+  b2b: [
+    { href: '/solutions/software', label: 'Explore Google Ads optimization for software' },
+    { href: '/solutions/agencies', label: 'See how agencies can review client accounts' },
+    { href: '/tools/cpa-calculator', label: 'Calculate cost per acquisition' },
+  ],
+};
+
 export default async function SolutionDetailPage({ params }: Props) {
   const { slug } = await params;
   const sol = PSEO_SOLUTIONS.find((s) => s.slug === slug);
@@ -200,6 +222,21 @@ export default async function SolutionDetailPage({ params }: Props) {
             ))}
           </div>
         </div>
+
+        {relatedResources[sol.slug] && (
+          <section className="rounded-xl border border-[#DDD6FE] bg-white p-6 space-y-3" aria-labelledby="related-resources">
+            <h2 id="related-resources" className="text-lg font-bold text-[#2E1065]">Related resources</h2>
+            <ul className="space-y-2 text-sm">
+              {relatedResources[sol.slug].map((resource) => (
+                <li key={resource.href}>
+                  <Link href={resource.href} className="font-semibold text-[#5B21B6] underline hover:text-[#2E1065]">
+                    {resource.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* Bottom CTA */}
         <div className="bg-[#2E1065] text-white rounded-xl p-8 text-center space-y-4 shadow-xl">

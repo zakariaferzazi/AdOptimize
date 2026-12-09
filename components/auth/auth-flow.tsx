@@ -321,6 +321,7 @@ export function AuthFlow({ mode }: { mode: Mode }) {
   const status = current?.status ?? null;
   const statusError = current?.error ?? null;
   const retry = () => { setLoaded(null); setAttempt((value) => value + 1); };
+  const accountSwitchHref = `${signUp ? '/sign-in' : '/sign-up'}?next=${encodeURIComponent(next)}${plan ? `&plan=${plan}` : ''}`;
 
   const step = useMemo(() => {
     if (!user) return 0;
@@ -329,8 +330,8 @@ export function AuthFlow({ mode }: { mode: Mode }) {
   }, [user, status]);
 
   const heading = signUp
-    ? step === 0 ? 'Sign Up' : step === 1 ? 'Choose your plan' : 'Bring your campaigns to life'
-    : 'Sign In';
+    ? step === 0 ? 'Create your AdOptimize account' : step === 1 ? 'Choose your plan' : 'Bring your campaigns to life'
+    : 'Sign in to AdOptimize';
   const subtitle = signUp
     ? step === 0 ? 'Start with five free Google Ads audits per month. No card required. Unlock campaign management with Pro.' : step === 1 ? 'Start with five free audits per month, or put the full agent to work with Pro.' : 'Pro is active. Connect Google Ads to get started.'
     : 'Welcome back. Pick up where your agent left off.';
@@ -344,9 +345,13 @@ export function AuthFlow({ mode }: { mode: Mode }) {
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <BrandLogoIcon size={20} className="w-5 h-5 rounded-md" />
               <span className="hidden min-[360px]:inline">{signUp ? 'Already member?' : 'New here?'}</span>
-              <Link href={signUp ? '/sign-in' : '/sign-up'} className="font-semibold text-[#6D28D9] rounded-md bg-[#F5F3FF] px-2 py-1">{signUp ? 'Sign in' : 'Sign up'}</Link>
+              <Link href={accountSwitchHref} className="font-semibold text-[#6D28D9] rounded-md bg-[#F5F3FF] px-2 py-1">{signUp ? 'Sign in' : 'Sign up'}</Link>
             </div>
           </div>
+          <nav aria-label="Account help" className="mt-4 flex gap-4 text-xs text-slate-500">
+            <Link href="/pricing" className="font-semibold text-[#6D28D9] hover:underline">Pricing</Link>
+            <Link href="/contact" className="font-semibold text-[#6D28D9] hover:underline">Contact support</Link>
+          </nav>
 
           <div className="mt-8 flex max-w-md w-full flex-1 flex-col space-y-6 sm:mt-14">
             {signUp && <Stepper current={step} />}

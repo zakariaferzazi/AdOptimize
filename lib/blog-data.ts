@@ -15,6 +15,7 @@ export interface BlogSection {
 export interface BlogPost {
   slug: string;
   title: string;
+  metaTitle?: string;
   description: string;
   category: string;
   publishedAt: string;
@@ -110,6 +111,7 @@ export const BLOG_POSTS: BlogPost[] = [
   {
     slug: 'google-ads-audit-tool',
     title: 'Choosing a Google Ads Audit Tool: Evidence, Coverage and Control',
+    metaTitle: 'Choosing a Google Ads Audit Tool',
     description: 'What to check in a Google Ads audit tool: account authorization, reporting periods, data coverage, real findings and Free versus paid capabilities.',
     category: 'Guide',
     publishedAt: '2026-11-27',
@@ -163,6 +165,7 @@ export const BLOG_POSTS: BlogPost[] = [
   {
     slug: 'adwords-quality-score-checker',
     title: 'AdWords Quality Score Checker: Read the Score, Not a CPC Promise',
+    metaTitle: 'Google Ads Quality Score Checker Guide',
     description: 'Use the Quality Score review in a free Google Ads audit. Understand reported scores, missing values, the 4/10 threshold and how to check Google’s components.',
     category: 'Guide',
     publishedAt: '2026-11-27',
@@ -220,6 +223,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: 'wordstream-vs-adoptimize',
     ...comparisonFacts('wordstream-alternative'),
     title: 'WordStream Advisor vs AdOptimize: Legacy Pricing, Real Campaign Execution',
+    metaTitle: 'WordStream Advisor vs AdOptimize: Pricing Compared',
     description: 'The $49 WordStream Advisor listing is not a working checkout offer. See how AdOptimize gives you a Google Ads agent for campaign work at $29/month or $99/year.',
     category: 'Comparison',
     publishedAt: '2026-11-26',
@@ -310,6 +314,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: 'optmyzr-vs-adoptimize',
     ...comparisonFacts('optmyzr-alternative'),
     title: 'Optmyzr vs AdOptimize: Google Ads Execution Without a $209 Entry Rate',
+    metaTitle: 'Optmyzr vs AdOptimize: Pricing & Features',
     description: 'Optmyzr Essentials starts at $209/month annually or $299 month-to-month before promotions. Compare AdOptimize campaign management at $29/month or $99/year.',
     category: 'Comparison',
     publishedAt: '2026-11-26',
@@ -394,6 +399,7 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: 'pace-vs-adoptimize',
     ...comparisonFacts('pace-alternative'),
     title: 'Pace vs AdOptimize: Budget Pacing or Google Ads Campaign Work?',
+    metaTitle: 'Pace vs AdOptimize: Pacing or Campaign Work?',
     description: 'Pace starts at $49/month; its Dot agent is listed in the $199 One plan. AdOptimize includes its executable Google Ads agent at $29/month or $99/year.',
     category: 'Comparison',
     publishedAt: COMPARISON_CHECKED_AT,
@@ -440,6 +446,7 @@ export const BLOG_POSTS: BlogPost[] = [
       'Keep a change log with dates and reasons, so results can be measured and reversed.',
     ],
     title: 'How to Find Wasted Google Ads Spend: A Practical Checklist',
+    metaTitle: 'How to Find Wasted Google Ads Spend',
     description: 'A checklist for finding wasted Google Ads spend in search terms, negative keywords, cost-per-conversion outliers and budget-limited campaigns.',
     category: 'Guide',
     publishedAt: '2026-11-26',
@@ -490,5 +497,6 @@ export const BLOG_POSTS: BlogPost[] = [
       },
     ],
     sources: [],
+    relatedToolSlug: 'wasted-spend-estimator',
   },
 ];

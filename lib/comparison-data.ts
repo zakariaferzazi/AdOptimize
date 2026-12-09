@@ -52,7 +52,7 @@ const comparisons: PSEOComparison[] = [
   {
     slug: 'wordstream-alternative',
     title: 'AdOptimize vs. WordStream Advisor',
-    metaTitle: 'WordStream Advisor Alternative: Pricing & Campaign Execution | AdOptimize',
+    metaTitle: 'WordStream Advisor Alternative: Pricing & Features',
     metaDescription: 'WordStream Advisor still lists $49/month on a legacy page. Compare it with AdOptimize, an executable Google Ads agent from $29/month or $99/year.',
     targetKeyword: 'WordStream alternative',
     competitorName: 'WordStream Advisor',

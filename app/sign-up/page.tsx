@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { AuthFlow } from '@/components/auth/auth-flow';
-import { PRIVATE_ROBOTS } from '@/lib/seo';
+import { AUTH_ROBOTS } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: 'Create your account | AdOptimize',
-  description: 'Create your account, choose a plan, and launch your AI marketing agent for Google Ads.',
-  robots: PRIVATE_ROBOTS,
+  title: 'Create an AdOptimize account',
+  description: 'Create an AdOptimize account to run five free read-only Google Ads audits per month or choose Pro for campaign management.',
+  alternates: { canonical: 'https://adoptimize.app/sign-up' },
+  robots: AUTH_ROBOTS,
 };
 
 export default function SignUpPage() {

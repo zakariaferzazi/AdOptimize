@@ -40,22 +40,33 @@ export default async function ToolDetailPage({ params }: Props) {
     notFound();
   }
   const relatedArticles = BLOG_POSTS.filter((post) => post.relatedToolSlug === tool.slug);
+  const relatedResources: Record<string, { href: string; label: string }[]> = {
+    'wasted-spend-estimator': [
+      { href: '/blog/find-wasted-google-ads-spend', label: 'Read the practical checklist for finding wasted Google Ads spend' },
+      { href: '/tools/negative-keywords-finder', label: 'Review non-converting queries with the negative keywords finder' },
+    ],
+    'cpa-calculator': [
+      { href: '/tools/roas-calculator', label: 'Compare acquisition cost with target ROAS' },
+      { href: '/solutions/b2b', label: 'See the B2B Google Ads optimization playbook' },
+    ],
+    'roas-calculator': [
+      { href: '/tools/cpa-calculator', label: 'Calculate cost per acquisition alongside ROAS' },
+      { href: '/solutions/ecommerce', label: 'Explore Google Ads considerations for ecommerce' },
+    ],
+    'negative-keywords-finder': [
+      { href: '/tools/wasted-spend-estimator', label: 'Estimate spend from non-converting queries' },
+      { href: '/features/negative-keyword-harvester', label: 'Learn how approved negative-keyword updates work' },
+    ],
+  };
 
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
       {
-        '@type': 'WebApplication',
+        '@type': 'WebPage',
         name: tool.title,
-        applicationCategory: 'BusinessApplication',
-        operatingSystem: 'All',
+        url: absoluteUrl(`/tools/${tool.slug}`),
         description: tool.metaDescription,
-        offers: {
-          '@type': 'Offer',
-          price: '0',
-          priceCurrency: 'USD',
-          description: ['audit', 'quality-score', 'negative-keywords', 'wasted-spend'].includes(tool.toolType) ? FREE_PLAN_SUMMARY : tool.metaDescription,
-        },
       },
       {
         '@type': 'BreadcrumbList',
@@ -211,6 +222,20 @@ export default async function ToolDetailPage({ params }: Props) {
             <h2 id="audit-guides" className="text-lg font-bold text-[#2E1065]">Practical audit guides</h2>
             <ul className="list-disc pl-5 space-y-3 text-sm text-[#6D28D9]">
               {relatedArticles.map((post) => <li key={post.slug}><Link href={`/blog/${post.slug}`} className="font-semibold underline">{post.title}</Link></li>)}
+            </ul>
+          </section>
+        )}
+        {relatedResources[tool.slug] && (
+          <section className="rounded-xl border border-[#DDD6FE] bg-white p-6 space-y-3" aria-labelledby="related-resources">
+            <h2 id="related-resources" className="text-lg font-bold text-[#2E1065]">Related resources</h2>
+            <ul className="space-y-2 text-sm">
+              {relatedResources[tool.slug].map((resource) => (
+                <li key={resource.href}>
+                  <Link href={resource.href} className="font-semibold text-[#5B21B6] underline hover:text-[#2E1065]">
+                    {resource.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </section>
         )}
