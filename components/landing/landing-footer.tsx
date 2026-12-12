@@ -97,6 +97,10 @@ export function LandingFooter() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="https://tooldirs.com/badge/badge_dark.svg" alt="Featured on ToolDirs" width="200" height="54" loading="lazy" decoding="async" />
         </a>
+        <a href="https://saaslineup.com/product/adoptimize?ref=badge" target="_blank" rel="noopener noreferrer" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://saaslineup.com/badge/adoptimize.svg" alt="Featured on SaaSLineup" width="182" height="46" loading="lazy" decoding="async" />
+        </a>
       </BadgeCarousel>
       <footer className="border-t border-[#DDD6FE] bg-white">
         <div className={`${landing.container} grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4`}>
