@@ -123,6 +123,10 @@ export function LandingFooter() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="https://saascubes.com/images/badges/badge-dark.png" alt="Listed on SaaS Cubes" width="175" height="54" loading="lazy" decoding="async" />
         </a>
+        <a href="https://peeklaunch.com/products/adoptimize?ref=badge" target="_blank" rel="noopener" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://peeklaunch.com/api/badge/adoptimize" alt="Featured on PeekLaunch" width="220" height="48" loading="lazy" decoding="async" />
+        </a>
       </div>
     </footer>
   );
