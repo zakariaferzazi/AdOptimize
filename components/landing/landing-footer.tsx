@@ -103,6 +103,10 @@ export function LandingFooter() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="https://findly.tools/badges/findly-tools-badge-light.svg" alt="Featured on Findly.tools" width="175" height="55" loading="lazy" decoding="async" />
         </a>
+        <a href="https://launchpadly.co/startup/adoptimize?ref=badge" target="_blank" rel="noopener noreferrer" data-launchpadly-badge="adoptimize" data-launchpadly-badge-variant="listed-on" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://launchpadly.co/embed/badges/startup/adoptimize.svg?variant=listed-on" alt="Launchpadly Startup Directory" width="260" height="48" style={{ display: 'block', border: 0 }} loading="lazy" decoding="async" />
+        </a>
       </div>
     </footer>
   );
