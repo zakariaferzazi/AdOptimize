@@ -119,6 +119,10 @@ export function LandingFooter() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="https://www.showmysites.com/static/backlink/name_logo.webp" alt="ShowMySites Badge" width="200" height="40" loading="lazy" decoding="async" />
         </a>
+        <a href="https://saascubes.com" target="_blank" rel="noopener noreferrer" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://saascubes.com/images/badges/badge-dark.png" alt="Listed on SaaS Cubes" width="175" height="54" loading="lazy" decoding="async" />
+        </a>
       </div>
     </footer>
   );
