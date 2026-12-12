@@ -1,5 +1,7 @@
 # AI Marketing Manager
 
+[AdOptimize](https://adoptimize.app/)
+
 AI Marketing Manager is an autonomous AI marketing agent that helps businesses manage, analyze, and optimize their advertising campaigns.
 
 Instead of simply showing dashboards and metrics, the AI agent continuously monitors advertising performance, understands what is happening, identifies problems and opportunities, decides what actions should be taken, and can optimize campaigns automatically.
