@@ -107,6 +107,18 @@ export function LandingFooter() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="https://launchpadly.co/embed/badges/startup/adoptimize.svg?variant=listed-on" alt="Launchpadly Startup Directory" width="260" height="48" style={{ display: 'block', border: 0 }} loading="lazy" decoding="async" />
         </a>
+        <a href="https://twelve.tools" target="_blank" rel="noopener noreferrer" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://www.twelve.tools/badge1-light.svg" alt="Featured on Twelve Tools" width="148" height="40" loading="lazy" decoding="async" />
+        </a>
+        <a href="https://dailypings.com/p/adoptimize" target="_blank" rel="noopener noreferrer" title="Featured on DailyPings" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://dailypings.com/badge.svg" alt="Featured on DailyPings" width="179" height="32" loading="lazy" decoding="async" />
+        </a>
+        <a href="https://www.showmysites.com" target="_blank" rel="noopener noreferrer" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://www.showmysites.com/static/backlink/name_logo.webp" alt="ShowMySites Badge" width="200" height="40" loading="lazy" decoding="async" />
+        </a>
       </div>
     </footer>
   );
