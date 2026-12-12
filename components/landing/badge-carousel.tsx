@@ -11,18 +11,16 @@ function subscribeToMotionPreference(onChange: () => void) {
 
 export function BadgeCarousel({ children }: { children: ReactNode }) {
   const stripRef = useRef<HTMLDivElement>(null);
-  const [playPreference, setPlayPreference] = useState<boolean | null>(null);
   const [interacting, setInteracting] = useState(false);
   const reducedMotion = useSyncExternalStore(
     subscribeToMotionPreference,
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     () => true,
   );
-  const playing = playPreference ?? !reducedMotion;
 
   useEffect(() => {
     const strip = stripRef.current;
-    if (!strip || !playing || interacting) return;
+    if (!strip || reducedMotion || interacting) return;
 
     let frame: number;
     let previousTime: number | undefined;
@@ -48,28 +46,21 @@ export function BadgeCarousel({ children }: { children: ReactNode }) {
 
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, interacting]);
+  }, [reducedMotion, interacting]);
 
   return (
     <section aria-label="Featured directories" className="border-t border-[#DDD6FE] bg-white">
       <div className={`${landing.container} py-6`}>
-        <div className="mb-3 flex items-center justify-between gap-4">
-          <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-[#6B7280]">Featured on</h2>
-          <button type="button" onClick={() => setPlayPreference(!playing)} className="rounded text-xs font-semibold text-[#5B21B6] hover:underline">
-            {playing ? 'Pause scrolling' : 'Start scrolling'}
-          </button>
-        </div>
+        <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-[#6B7280]">Featured on</h2>
         <div
           ref={stripRef}
-          className="flex items-center gap-4 overflow-x-auto py-2 [&>*]:shrink-0"
+          className="flex touch-pan-y items-center gap-4 overflow-hidden py-2 motion-reduce:flex-wrap motion-reduce:overflow-visible [&>*]:shrink-0"
           onMouseEnter={() => setInteracting(true)}
           onMouseLeave={() => setInteracting(false)}
           onFocus={() => setInteracting(true)}
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) setInteracting(false);
           }}
-          onTouchStart={() => setPlayPreference(false)}
-          onWheel={() => setPlayPreference(false)}
         >
           {children}
         </div>
