@@ -99,6 +99,10 @@ export function LandingFooter() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="https://programmerneeds.com/api/badge/adoptimize?v=10" alt="Find AdOptimize on ProgrammerNeeds" width="220" height="54" loading="lazy" decoding="async" />
         </a>
+        <a href="https://findly.tools/adoptimize?utm_source=adoptimize" target="_blank" rel="noopener noreferrer" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://findly.tools/badges/findly-tools-badge-light.svg" alt="Featured on Findly.tools" width="175" height="55" loading="lazy" decoding="async" />
+        </a>
       </div>
     </footer>
   );
