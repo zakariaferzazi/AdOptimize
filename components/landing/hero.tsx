@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
 import { ArrowDown, ArrowRight, Check } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CoinStacks, EASE, GlassPodium, GlassSphere, Swoosh, usePointerTilt } from './fx';
 import { ApprovePanel, DonePanel, DraftPanel, FindingsPanel, PromptPanel, WastePanel } from './hero-panels';
 import { LandingPrimaryCta } from './session-cta';
@@ -25,8 +25,8 @@ const DESIGN_H = 430;
 
 function useFitScale(designWidth: number, designHeight: number) {
   const ref = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
-  useEffect(() => {
+  const [scale, setScale] = useState<number | null>(null);
+  useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
     const update = () => {
@@ -74,8 +74,8 @@ export function Hero() {
   const progress = useSpring(scrollYProgress, { stiffness: 140, damping: 26, restDelta: 0.0005 });
   const raysY = useTransform(scrollYProgress, [0, 1], ['0%', '-10%']);
   const { x: px, y: py, handlers } = usePointerTilt(70, 18);
-  const tiltX = useTransform(py, (v) => 8 - v * 5);
-  const tiltY = useTransform(px, (v) => -14 + v * 7);
+  const panelX = useTransform(px, (v) => Math.round(v * 10));
+  const panelY = useTransform(py, (v) => Math.round(v * 7));
   const sphereAx = useTransform(px, (v) => v * -26);
   const sphereAy = useTransform(py, (v) => v * -18);
   const sphereBx = useTransform(px, (v) => v * 18);
@@ -160,21 +160,21 @@ export function Hero() {
           </div>
 
           <div ref={fitRef} className="relative flex min-h-0 flex-col items-center justify-end hero-wide:h-full hero-wide:justify-center">
-            <div className="relative shrink-0" style={{ width: DESIGN_W * fitScale, height: DESIGN_H * fitScale }}>
-              <div className="absolute left-0 top-0 origin-top-left" style={{ width: DESIGN_W, height: DESIGN_H, transform: `scale(${fitScale})` }}>
+            <div className="relative shrink-0" style={{ width: DESIGN_W * (fitScale ?? 1), height: DESIGN_H * (fitScale ?? 1), visibility: fitScale === null ? 'hidden' : undefined }}>
+              <div className="absolute left-0 top-0 origin-top-left" style={{ width: DESIGN_W, height: DESIGN_H, zoom: fitScale ?? 1 }}>
                 <div className="absolute bottom-[-10px] left-1/2 -translate-x-1/2 hero-wide:left-[56%]"><GlassPodium width={640} /></div>
-                <div className="absolute inset-0 [perspective:1500px]">
-                  <motion.div className="absolute inset-0 flex items-center justify-center [transform-style:preserve-3d]" style={{ rotateX: tiltX, rotateY: tiltY, rotateZ: -4 }}>
+                <div className="absolute inset-0">
+                  <motion.div className="absolute inset-0 flex items-center justify-center" style={{ x: panelX, y: panelY }}>
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.div
                         key={stage}
                         className="relative -mt-16"
-                        initial={{ opacity: 0, rotateX: -50, y: 90, scale: 0.94 }}
-                        animate={{ opacity: 1, rotateX: 0, y: 0, scale: 1, transition: { duration: 0.8, ease: EASE } }}
-                        exit={{ opacity: 0, rotateX: 60, y: -50, scale: 0.96, transition: { duration: 0.36, ease: [0.55, 0, 0.75, 0.2] } }}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1, transition: { duration: 0.4, ease: EASE } }}
+                        exit={{ opacity: 0, transition: { duration: 0.25, ease: EASE } }}
                         style={{ transformOrigin: '50% 100%' }}
                       >
-                        <div className="lp-float-slow">{panels[stage]}</div>
+                        {panels[stage]}
                         {(stage === 2 || stage === 5) && (
                           <div className="absolute -bottom-14 -right-12">
                             <CoinStacks columns={stage === 2 ? [5, 7, 4] : [6, 4]} coinWidth={58} delay={0.5} />

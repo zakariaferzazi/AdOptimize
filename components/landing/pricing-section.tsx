@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { motion, useScroll, useSpring, useTransform } from 'motion/react';
+import { motion, useSpring, useTransform } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { PlanCta } from '@/components/billing/plan-cta';
 import { ProPlanFeatures } from '@/components/billing/pro-plan-features';
 import { BrandLogoIcon } from '@/components/ui/brand-logo';
@@ -46,16 +46,12 @@ function ProArticle({ interval, active }: { interval: 'monthly' | 'yearly'; acti
 
 export function PricingSection() {
   const [yearly, setYearly] = useState(false);
-  const coinRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: coinRef, offset: ['start end', 'start 55%'] });
-  const spinIn = useTransform(scrollYProgress, [0, 1], [300, 0]);
   const flip = useSpring(0, { stiffness: 90, damping: 16 });
   const { x, y, handlers } = usePointerTilt(80, 16);
-  const coinY = useTransform([spinIn, flip, x] as const, ([s, f, px]: number[]) => s + f + px * 25);
+  const coinY = useTransform([flip, x] as const, ([f, px]: number[]) => f + px * 25);
   const coinX = useTransform(y, (v) => -v * 18);
-  const cardTilt = useTransform(x, (v) => v * 5);
-  const freeRotate = useTransform(cardTilt, (v) => -10 + v);
-  const proRotate = useTransform(cardTilt, (v) => 10 + v);
+  const freeShift = useTransform(x, (v) => Math.round(v * -6));
+  const proShift = useTransform(x, (v) => Math.round(v * 6));
 
   const choose = (value: boolean) => {
     setYearly(value);
@@ -86,11 +82,11 @@ export function PricingSection() {
           </div>
         </div>
 
-        <div className="mt-12 grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-[clamp(1rem,2.8vw,4rem)] [perspective:1600px]">
+        <div className="mt-12 grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-[clamp(1rem,2.8vw,4rem)]">
           <Reveal>
             <motion.article
               className="relative flex min-w-0 flex-col rounded-[28px] border border-white/70 bg-[linear-gradient(160deg,rgba(255,255,255,0.98),rgba(240,234,255,0.92))] p-8 text-[#2E1065] shadow-[inset_0_1px_0_#fff,0_40px_80px_-30px_rgba(0,0,0,0.55)] sm:p-9"
-              style={{ rotateY: freeRotate, transformPerspective: 1600 }}
+              style={{ x: freeShift }}
             >
               <div className="flex items-center gap-3">
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F5F3FF] shadow-[inset_0_0_0_1px_#DDD6FE]"><BrandLogoIcon size={26} className="h-6.5 w-6.5" /></span>
@@ -110,7 +106,7 @@ export function PricingSection() {
             </motion.article>
           </Reveal>
 
-          <div ref={coinRef} className="order-first flex flex-col items-center lg:order-none lg:pt-5">
+          <div className="order-first flex flex-col items-center lg:order-none lg:pt-5">
             <div className="relative">
               <div aria-hidden="true" className="absolute bottom-1 left-1/2 h-5 w-2/3 -translate-x-1/2 rounded-[50%] bg-[#1c093d]/50 blur-xl" />
               <PricingCoin rotateY={coinY} rotateX={coinX} />
@@ -128,7 +124,7 @@ export function PricingSection() {
           </div>
 
           <Reveal delay={0.1}>
-            <motion.div className="[perspective:1600px]" style={{ rotateY: proRotate, transformPerspective: 1600 }}>
+            <motion.div className="[perspective:1600px]" style={{ x: proShift }}>
               <motion.div
                 className="grid [grid-template-areas:'card'] [transform-style:preserve-3d]"
                 animate={{ rotateY: yearly ? 180 : 0 }}

@@ -23,8 +23,8 @@ function Stagger({ children, index, className = '' }: { children: ReactNode; ind
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, x: 24, filter: 'blur(4px)' }}
-      animate={{ opacity: 1, x: 0, filter: 'blur(0px)' }}
+      initial={{ opacity: 0, x: 24 }}
+      animate={{ opacity: 1, x: 0 }}
       transition={{ delay: 0.25 + index * 0.08, duration: 0.6, ease: EASE }}
     >
       {children}
@@ -52,7 +52,7 @@ export function PromptPanel({ onSend }: { onSend: () => void }) {
         <span className={`${tile} flex h-12 w-12 shrink-0 items-center justify-center text-[#E9DDFF]`}>
           <MessageSquareMore className="h-5 w-5" aria-hidden="true" />
         </span>
-        <div className={`${tile} min-h-[78px] flex-1 px-4 py-3.5 text-[19px] leading-7 text-white/95`}>
+        <div className={`${tile} h-[84px] flex-1 px-4 py-3.5 text-[19px] leading-7 text-white/95`}>
           <span className="sr-only">{PROMPT}</span>
           <span aria-hidden="true">{PROMPT.slice(0, typed)}<span className="lp-caret ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[3px] bg-white" /></span>
         </div>

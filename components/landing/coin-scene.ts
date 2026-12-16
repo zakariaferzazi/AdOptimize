@@ -104,14 +104,14 @@ function createCoin() {
 export type StudioOptions = { fov?: number; distance?: number; shadowExtent?: number };
 
 export function mountStudio(
-  host: HTMLDivElement,
+  host: Pick<HTMLDivElement, 'clientWidth' | 'clientHeight' | 'appendChild'>,
   model: THREE.Group,
   pose: (x: number, y: number, variant: number, extra: number[]) => void,
   { fov = 32, distance = 4.1, shadowExtent = 1.5 }: StudioOptions = {},
 ) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setClearColor(0, 0);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(3, Math.max(2, window.devicePixelRatio)));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
@@ -155,8 +155,10 @@ export function mountStudio(
   });
   scene.add(model);
   const resize = () => {
-    const { width, height } = host.getBoundingClientRect();
+    // Layout dimensions exclude ancestor transforms, avoiding double downscaling.
+    const { clientWidth: width, clientHeight: height } = host;
     if (!width || !height) return;
+    renderer.setPixelRatio(Math.min(3, Math.max(2, window.devicePixelRatio)));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();

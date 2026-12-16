@@ -17,6 +17,7 @@ export function StudioCanvas({ rotateX, rotateY, variant, extras, load, label, c
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const node = host.current;
@@ -43,6 +44,7 @@ export function StudioCanvas({ rotateX, rotateY, variant, extras, load, label, c
       contextLost = true;
       console.warn(`${label} WebGL context lost; showing the fallback until restoration.`);
       setReady(false);
+      setFailed(true);
     };
     const disposeScene = () => {
       scene?.canvas.removeEventListener('webglcontextlost', lost);
@@ -58,6 +60,7 @@ export function StudioCanvas({ rotateX, rotateY, variant, extras, load, label, c
       draw();
       contextLost = false;
       setReady(true);
+      setFailed(false);
     };
     function restored() {
       // Rebuild the PMREM render target; its GPU contents are lost with the context.
@@ -82,14 +85,16 @@ export function StudioCanvas({ rotateX, rotateY, variant, extras, load, label, c
           initialize();
         } catch (error) {
           console.error(`Unable to initialize ${label} WebGL renderer; showing the fallback.`, error);
-          if (!disposed) setReady(false);
+          if (!disposed) { setReady(false); setFailed(true); }
         }
       }
       invalidate();
-    });
+    }, { rootMargin: '800px 0px' });
     intersection.observe(node);
-    const resize = new ResizeObserver(() => { scene?.resize(); invalidate(); });
+    const onResize = () => { scene?.resize(); invalidate(); };
+    const resize = new ResizeObserver(onResize);
     resize.observe(node);
+    window.addEventListener('resize', onResize);
     const motionChanged = () => { if (!reducedMotion.matches) invalidate(); };
     const unsubscribeX = rotateX.on('change', motionChanged);
     const unsubscribeY = rotateY.on('change', motionChanged);
@@ -102,6 +107,7 @@ export function StudioCanvas({ rotateX, rotateY, variant, extras, load, label, c
       cancelAnimationFrame(frame);
       intersection.disconnect();
       resize.disconnect();
+      window.removeEventListener('resize', onResize);
       unsubscribeX();
       unsubscribeY();
       unsubscribeVariant?.();
@@ -113,6 +119,6 @@ export function StudioCanvas({ rotateX, rotateY, variant, extras, load, label, c
   }, [extras, label, load, rotateX, rotateY, variant]);
 
   return (
-    <div ref={host} aria-hidden="true" data-studio={ready ? 'ready' : 'fallback'} className={`peer pointer-events-none ${className} ${ready ? '' : 'invisible'}`} />
+    <div ref={host} aria-hidden="true" data-studio={ready ? 'ready' : failed ? 'fallback' : 'loading'} className={`peer pointer-events-none ${className} ${ready ? '' : 'invisible'}`} />
   );
 }

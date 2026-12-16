@@ -99,14 +99,14 @@ export function Capabilities() {
               <div aria-hidden="true" className="absolute bottom-[8%] left-1/2 h-5 w-[60%] -translate-x-1/2 rounded-[50%] bg-[#4C1D95]/30 blur-lg" />
               <div className="relative h-full w-full max-w-[min(86vw,54vh)]">
                 <StudioCanvas rotateX={rotateX} rotateY={modelY} variant={model} label="Capability model" load={loadHandOff} />
-                <motion.div className="absolute inset-[13%] peer-data-[studio=ready]:invisible [perspective:1000px]" style={{ rotateX, rotateY }}>
+                <motion.div className="invisible absolute inset-[13%] peer-data-[studio=fallback]:visible [perspective:1000px]" style={{ rotateX, rotateY }}>
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.div
                       key={active}
                       className="lp-float-slow h-full w-full drop-shadow-[0_30px_30px_rgba(76,29,149,0.35)]"
-                      initial={{ opacity: 0, rotateY: -80, scale: 0.7, y: 30 }}
-                      animate={{ opacity: 1, rotateY: 0, scale: 1, y: 0, transition: { duration: 0.7, ease: EASE } }}
-                      exit={{ opacity: 0, rotateY: 80, scale: 0.75, y: -20, transition: { duration: 0.3 } }}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1, transition: { duration: 0.3, ease: EASE } }}
+                      exit={{ opacity: 0, transition: { duration: 0.3 } }}
                     >
                       <Icon />
                     </motion.div>

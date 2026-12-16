@@ -76,9 +76,9 @@ export function FreeAudit() {
   const chartRef = useRef<HTMLDivElement>(null);
   const visible = useInView(chartRef, { once: true, margin: '-15% 0px' });
   const still = useMotionValue(0);
-  const first = useMotionValue(0);
-  const second = useMotionValue(0);
-  const third = useMotionValue(0);
+  const first = useMotionValue(bars[0].now / MAX_V * MAX_H);
+  const second = useMotionValue(bars[1].now / MAX_V * MAX_H);
+  const third = useMotionValue(bars[2].now / MAX_V * MAX_H);
   const heights = useMemo(() => [first, second, third], [first, second, third]);
 
   return (
@@ -122,7 +122,7 @@ export function FreeAudit() {
               <div className="relative">
                 <StudioCanvas rotateX={still} rotateY={still} extras={heights} label="Audit chart" load={loadAudit} className="absolute inset-x-0 top-0 h-[480px]" />
                 <div aria-hidden="true" className="pointer-events-none absolute inset-x-[6%] top-[440px] h-8 rounded-[50%] bg-[#12042d]/60 blur-xl" />
-                <div className="relative flex items-end justify-between peer-data-[studio=ready]:[&_.lp-audit-css]:invisible">
+                <div className="relative flex items-end justify-between [&_.lp-audit-css]:invisible peer-data-[studio=fallback]:[&_.lp-audit-css]:visible">
                   {bars.map((bar, index) => (
                     <Bar key={bar.label} index={index} label={bar.label} tone={bar.tone} height={heights[index]} value={period === 'now' ? bar.now : bar.previous} visible={visible} />
                   ))}

@@ -54,7 +54,13 @@ Connect Advertising Account
 The free-audit chart, pricing coin and four capability models share a lazy-loaded Three.js studio.
 The meshes and reflections are generated locally; no external model or HDR asset
 is fetched. The studio renders on motion, selection, or resize updates while in
-view, caps pixel density at 2, and holds a static pose with reduced motion enabled.
+view, supersamples at 2x on standard displays (up to 3x on high-density displays),
+and holds a static pose with reduced motion enabled. Canvas buffers use untransformed
+layout sizes; responsive artwork is measured before display and scenes preload
+before entering view, without swapping a smaller placeholder into a larger model.
+Hero and pricing text panels use pointer parallax instead of persistent perspective
+tilt to keep lettering sharp. Models start at their final size; billing flips and
+pointer interactions remain available.
 WebGL initialization failures and context loss are logged and display a CSS or SVG
 fallback without blocking the page controls.
 

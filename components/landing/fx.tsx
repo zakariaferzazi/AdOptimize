@@ -10,7 +10,7 @@ import {
   useTransform,
   type MotionValue,
 } from 'motion/react';
-import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -226,11 +226,10 @@ export function Reveal({ children, className = '', delay = 0, y = 40 }: { childr
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y, rotateX: 8 }}
-      whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+      initial={{ opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-8% 0px' }}
       transition={{ delay, duration: 0.85, ease: EASE }}
-      style={{ transformPerspective: 1200 }}
     >
       {children}
     </motion.div>
@@ -398,8 +397,8 @@ export function useStageTilt(x: MotionValue<number>, y: MotionValue<number>, bas
 /** Renders children at a fixed design size and scales them down to fit the available width. */
 export function ScaleToFit({ width, height, children, className = '' }: { width: number; height: number; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
-  useEffect(() => {
+  const [scale, setScale] = useState<number | null>(null);
+  useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
     const update = () => setScale(Math.min(1, node.clientWidth / width));
@@ -410,8 +409,8 @@ export function ScaleToFit({ width, height, children, className = '' }: { width:
   }, [width]);
   return (
     <div ref={ref} className={`w-full ${className}`}>
-      <div className="relative mx-auto" style={{ width: width * scale, height: height * scale }}>
-        <div className="absolute left-0 top-0 origin-top-left" style={{ width, height, transform: `scale(${scale})` }}>{children}</div>
+      <div className="relative mx-auto" style={{ width: scale === null ? '100%' : width * scale, maxWidth: width, aspectRatio: `${width} / ${height}`, visibility: scale === null ? 'hidden' : undefined }}>
+        <div className="absolute left-0 top-0 origin-top-left" style={{ width, height, zoom: scale ?? 1 }}>{children}</div>
       </div>
     </div>
   );
