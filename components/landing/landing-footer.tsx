@@ -1,7 +1,8 @@
 import Link from 'next/link';
+import { ArrowUp } from 'lucide-react';
 import { BrandLogoIcon } from '@/components/ui/brand-logo';
 import { BadgeCarousel } from './badge-carousel';
-import { landing } from './landing-ui';
+import { lp } from './landing-style';
 import { LandingAccountLink, LandingPrimaryCta } from './session-cta';
 
 const columns = [
@@ -102,40 +103,44 @@ export function LandingFooter() {
           <img src="https://saaslineup.com/badge/adoptimize.svg" alt="Featured on SaaSLineup" width="182" height="46" loading="lazy" decoding="async" />
         </a>
       </BadgeCarousel>
-      <footer className="border-t border-[#DDD6FE] bg-white">
-        <div className={`${landing.container} grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4`}>
+      <footer className={`relative overflow-hidden ${lp.darkBg} text-white`}>
+        <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-[#7C3AED]/40 blur-[110px]" />
+        <div className={`${lp.container} relative grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-4`}>
           <div>
-            <Link href="/" className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]" aria-label="AdOptimize home">
+            <Link href="/" className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label="AdOptimize home">
               <BrandLogoIcon size={28} className="h-7 w-7" />
-              <span className="font-bold tracking-tight text-[#2E1065]">Ad<span className="text-[#6D28D9]">Optimize</span></span>
+              <span className="font-bold tracking-tight text-white">Ad<span className="text-[#C4B5FD]">Optimize</span></span>
             </Link>
-            <p className="mt-4 max-w-xs text-sm leading-6 text-[#6B7280]">AI agent for Google Ads.</p>
-            <p className="mt-3 text-xs text-[#6B7280]">
+            <p className="mt-4 max-w-xs text-sm leading-6 text-white/65">AI agent for Google Ads.</p>
+            <p className="mt-3 text-xs text-white/55">
               Founded by Zakaria Ferzazi ·{' '}
-              <a href="https://x.com/ZFXeroinX" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#5B21B6] hover:underline">
+              <a href="https://x.com/ZFXeroinX" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#FDE68A] hover:underline">
                 X (@ZFXeroinX)
               </a>
             </p>
           </div>
           {columns.map((column) => (
             <nav key={column.title} aria-label={`${column.title} links`}>
-              <h2 className="text-sm font-bold text-[#2E1065]">{column.title}</h2>
-              <ul className="mt-4 space-y-3 text-sm text-[#6B7280]">
+              <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-[#FBBF24]">{column.title}</h2>
+              <ul className="mt-5 space-y-3 text-sm text-white/70">
                 {column.links.map((link) => (
-                  <li key={link.href}><Link href={link.href} className="hover:text-[#2E1065]">{link.label}</Link></li>
+                  <li key={link.href}><Link href={link.href} className="transition-colors hover:text-white">{link.label}</Link></li>
                 ))}
               </ul>
             </nav>
           ))}
         </div>
-        <div className={`${landing.container} flex flex-col gap-3 border-t border-[#DDD6FE] py-6 text-xs text-[#6B7280] sm:flex-row sm:items-center sm:justify-between`}>
+        <div className={`${lp.container} relative flex flex-col gap-4 border-t border-white/10 py-6 text-xs text-white/55 sm:flex-row sm:items-center sm:justify-between`}>
           <div className="space-y-1">
             <p>&copy; {new Date().getFullYear()} AdOptimize. All rights reserved.</p>
             <p>Google Ads is a trademark of Google LLC. AdOptimize is not affiliated with or endorsed by Google.</p>
           </div>
-          <div className="flex gap-5">
-            <LandingAccountLink className="hover:text-[#2E1065]" />
-            <LandingPrimaryCta className="!h-auto !rounded-none !bg-transparent !p-0 !text-[#6B7280] !shadow-none hover:!bg-transparent hover:!text-[#2E1065]" />
+          <div className="flex flex-wrap items-center gap-5">
+            <LandingAccountLink className="hover:text-white" />
+            <LandingPrimaryCta className="!h-auto !rounded-none !bg-transparent !p-0 !text-xs !font-medium !text-white/55 !shadow-none hover:!bg-transparent hover:!text-white" />
+            <a href="#main" className="inline-flex items-center gap-1.5 font-semibold text-white/80 transition-colors hover:text-white">
+              Back to top <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
           </div>
         </div>
       </footer>

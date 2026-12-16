@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { landing } from './landing-ui';
+import { MaskLines, Reveal } from './fx';
+import { lp } from './landing-style';
 
 const faqs = [
   {
@@ -30,29 +31,36 @@ const faqs = [
 
 export function FaqSection() {
   return (
-    <section id="faq" className={`${landing.section} scroll-mt-24 bg-white`} aria-labelledby="faq-heading">
-      <div className={`${landing.container} grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20`}>
+    <section id="faq" className="bg-white py-24 sm:py-32" aria-labelledby="faq-heading">
+      <div className={`${lp.container} grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20`}>
         <div>
-          <p className={landing.label}>FAQ</p>
-          <h2 id="faq-heading" className={landing.h2}>Questions before you subscribe.</h2>
-          <p className={landing.lead}>
+          <p className={lp.eyebrowPurple}>05 / FAQ</p>
+          <h2 id="faq-heading" className={`${lp.display} mt-5 text-[clamp(2.4rem,5vw,4.2rem)] text-[#2E1065]`}>
+            <MaskLines inView lines={['Questions before', <span key="s" className="text-[#7C3AED]">you subscribe.</span>]} />
+          </h2>
+          <p className="mt-6 text-base leading-7 text-[#4C3A78] sm:text-lg">
             Still unsure? <Link href="/contact" className="font-semibold text-[#6D28D9] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">Contact our team</Link>.
           </p>
         </div>
-        <div className="divide-y divide-[#DDD6FE] rounded-xl border border-[#DDD6FE] bg-white px-6 shadow-sm sm:px-8">
-          {faqs.map((item) => (
-            <details key={item.q} className="group py-5">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-base font-semibold text-[#2E1065] marker:content-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
-                {item.q}
-                <span className="text-xl leading-none text-[#6D28D9] transition-transform group-open:rotate-45 motion-reduce:transition-none" aria-hidden="true">+</span>
-              </summary>
-              <p className="mt-3 pr-8 text-sm leading-6 text-[#6B7280]">{item.a}</p>
-              {item.q === 'How do cancellation and billing work?' && (
-                <Link href="/refund-policy" className="mt-2 inline-block text-sm font-semibold text-[#6D28D9] underline">Billing and cancellation policy</Link>
-              )}
-            </details>
-          ))}
-        </div>
+        <Reveal>
+          <div className="border-t border-[#2E1065]/10">
+            {faqs.map((item, index) => (
+              <details key={item.q} className="lp-faq group border-b border-[#2E1065]/10">
+                <summary className="flex cursor-pointer list-none items-center gap-5 py-6 text-left text-lg font-bold tracking-tight text-[#2E1065] marker:content-none hover:text-[#6D28D9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+                  <span className="text-xs font-bold tabular-nums text-[#2E1065]/45 group-open:text-[#7C3AED]">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="flex-1 group-open:text-[#7C3AED]">{item.q}</span>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#2E1065]/20 text-lg leading-none text-[#2E1065]/60 transition-all duration-300 group-open:rotate-45 group-open:border-[#7C3AED] group-open:bg-[#7C3AED] group-open:text-white motion-reduce:transition-none" aria-hidden="true">+</span>
+                </summary>
+                <div className="lp-faq-body pb-6 pl-10 pr-12">
+                  <p className="text-[15px] leading-7 text-[#4C3A78]">{item.a}</p>
+                  {item.q === 'How do cancellation and billing work?' && (
+                    <Link href="/refund-policy" className="mt-2 inline-block text-sm font-semibold text-[#6D28D9] underline">Billing and cancellation policy</Link>
+                  )}
+                </div>
+              </details>
+            ))}
+          </div>
+        </Reveal>
       </div>
     </section>
   );

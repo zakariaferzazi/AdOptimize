@@ -1,0 +1,386 @@
+'use client';
+
+import {
+  animate,
+  motion,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from 'motion/react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+
+export const EASE = [0.22, 1, 0.36, 1] as const;
+
+/** Pointer position within an element, normalised to -1..1 and spring-smoothed. */
+export function usePointerTilt(stiffness = 90, damping = 18) {
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const sx = useSpring(x, { stiffness, damping, mass: 0.6 });
+  const sy = useSpring(y, { stiffness, damping, mass: 0.6 });
+  const onPointerMove = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'touch') return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    x.set(((event.clientX - rect.left) / rect.width) * 2 - 1);
+    y.set(((event.clientY - rect.top) / rect.height) * 2 - 1);
+  };
+  const onPointerLeave = () => { x.set(0); y.set(0); };
+  return { x: sx, y: sy, handlers: { onPointerMove, onPointerLeave } };
+}
+
+export function GlassSphere({ size, className = '', style, x, y }: {
+  size: number;
+  className?: string;
+  style?: CSSProperties;
+  x?: MotionValue<number>;
+  y?: MotionValue<number>;
+}) {
+  return (
+    <motion.span
+      aria-hidden="true"
+      className={`pointer-events-none absolute block rounded-full ${className}`}
+      style={{
+        width: size,
+        height: size,
+        x,
+        y,
+        background:
+          'radial-gradient(circle at 32% 28%, rgba(255,255,255,0.98) 0 5%, rgba(244,238,255,0.92) 14%, rgba(214,198,252,0.82) 42%, rgba(160,130,238,0.86) 74%, rgba(120,88,220,0.92) 100%)',
+        boxShadow:
+          'inset -10px -12px 22px rgba(76,29,149,0.32), inset 8px 8px 16px rgba(255,255,255,0.7), 0 24px 34px -16px rgba(76,29,149,0.45)',
+        ...style,
+      }}
+    />
+  );
+}
+
+export function GlassPodium({ width, className = '' }: { width: number; className?: string }) {
+  const h = width * 0.22;
+  return (
+    <div aria-hidden="true" className={`pointer-events-none relative ${className}`} style={{ width, height: h + 26 }}>
+      <div className="absolute inset-x-[6%] bottom-[-18px] h-10 rounded-[50%] bg-[#5B21B6]/25 blur-2xl" />
+      <div
+        className="absolute inset-x-0 bottom-0 rounded-[50%]"
+        style={{
+          height: h,
+          background: 'linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(214,200,252,0.92) 38%, rgba(170,146,238,0.85) 100%)',
+          boxShadow: 'inset 0 -8px 18px rgba(255,255,255,0.75), 0 26px 50px -24px rgba(76,29,149,0.55)',
+        }}
+      />
+      <div
+        className="absolute inset-x-0 top-0 rounded-[50%]"
+        style={{
+          height: h,
+          background:
+            'radial-gradient(ellipse 52% 46% at 50% 46%, rgba(124,88,220,0.55) 0%, rgba(188,168,248,0.55) 42%, rgba(240,234,255,0.92) 74%, rgba(255,255,255,0.98) 100%)',
+          border: '1.5px solid rgba(255,255,255,0.98)',
+          boxShadow: 'inset 0 -10px 22px rgba(124,58,237,0.22), inset 0 6px 14px rgba(255,255,255,0.9)',
+        }}
+      />
+      <div className="absolute inset-x-[7%] top-[9%] rounded-[50%] border border-white/80" style={{ height: h * 0.8 }} />
+    </div>
+  );
+}
+
+function StackCoin({ w }: { w: number }) {
+  const h = w * 0.34;
+  const t = w * 0.13;
+  const ridges = 'repeating-linear-gradient(90deg, #B7791F 0 2px, #F4C04A 2px 4px, #E3A72F 4px 6px)';
+  return (
+    <span className="absolute left-0 block" style={{ width: w, height: h + t }}>
+      <span className="absolute inset-x-0 block" style={{ top: h / 2, height: t, background: ridges }} />
+      <span className="absolute inset-x-0 block rounded-[50%]" style={{ top: t, height: h, background: ridges }} />
+      <span
+        className="absolute inset-x-0 top-0 block rounded-[50%]"
+        style={{
+          height: h,
+          background: 'radial-gradient(ellipse at 40% 35%, #FFF3C4 0%, #FCD34D 35%, #F2B027 70%, #C98A12 100%)',
+          boxShadow: 'inset 0 0 0 2px rgba(201,138,18,0.55), inset 0 0 0 5px rgba(255,236,170,0.55)',
+        }}
+      />
+    </span>
+  );
+}
+
+/** Stacks of gold coins that drop in one by one. */
+export function CoinStacks({ columns, coinWidth = 58, className = '', delay = 0 }: {
+  columns: number[];
+  coinWidth?: number;
+  className?: string;
+  delay?: number;
+}) {
+  const t = coinWidth * 0.13;
+  const h = coinWidth * 0.34;
+  let order = 0;
+  return (
+    <div aria-hidden="true" className={`pointer-events-none flex items-end ${className}`} style={{ gap: coinWidth * -0.18 }}>
+      {columns.map((count, column) => (
+        <div key={column} className="relative" style={{ width: coinWidth, height: h + t * (count + 1), zIndex: columns.length - column }}>
+          {Array.from({ length: count }, (_, index) => {
+            const current = order++;
+            return (
+              <motion.div
+                key={index}
+                className="absolute left-0"
+                style={{ bottom: index * t, zIndex: index }}
+                initial={{ y: -90, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ delay: delay + current * 0.045, type: 'spring', stiffness: 420, damping: 22 }}
+              >
+                <StackCoin w={coinWidth} />
+              </motion.div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Hand-drawn underline that draws itself in. */
+export function Swoosh({ className = '', delay = 0.35 }: { className?: string; delay?: number }) {
+  const id = useId();
+  return (
+    <svg aria-hidden="true" viewBox="0 0 220 24" preserveAspectRatio="none" className={`pointer-events-none absolute ${className}`}>
+      <defs>
+        <linearGradient id={id} x1="0" x2="1">
+          <stop offset="0" stopColor="#F59E0B" stopOpacity="0.2" />
+          <stop offset="0.35" stopColor="#F59E0B" />
+          <stop offset="1" stopColor="#FBBF24" />
+        </linearGradient>
+      </defs>
+      <motion.path
+        d="M4 16 C 60 6, 130 4, 216 12"
+        fill="none"
+        stroke={`url(#${id})`}
+        strokeWidth="5"
+        strokeLinecap="round"
+        initial={{ pathLength: 0, opacity: 0 }}
+        animate={{ pathLength: 1, opacity: 1 }}
+        transition={{ delay, duration: 0.7, ease: EASE }}
+      />
+    </svg>
+  );
+}
+
+/** Animated number that tweens from its previous value. Starts when scrolled into view. */
+export function Counter({ value, decimals = 0, prefix = '', suffix = '', duration = 1.1, from = 0, className }: {
+  value: number;
+  decimals?: number;
+  prefix?: string;
+  suffix?: string;
+  duration?: number;
+  from?: number;
+  className?: string;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, margin: '-10% 0px' });
+  const current = useRef(from);
+  const reduced = useReducedMotion();
+  const format = (n: number) => `${prefix}${n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${suffix}`;
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || !inView) return;
+    if (reduced) { node.textContent = format(value); current.current = value; return; }
+    const controls = animate(current.current, value, {
+      duration,
+      ease: EASE,
+      onUpdate: (latest) => { current.current = latest; node.textContent = format(latest); },
+    });
+    return () => controls.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inView, value, reduced]);
+
+  return <span ref={ref} className={className}>{format(value)}</span>;
+}
+
+/** Line-by-line mask reveal used for headlines. */
+export function MaskLines({ lines, className = '', lineClassName = '', delay = 0, inView = false }: {
+  lines: ReactNode[];
+  className?: string;
+  lineClassName?: string;
+  delay?: number;
+  inView?: boolean;
+}) {
+  const motionProps = (index: number) => {
+    const transition = { delay: delay + index * 0.09, duration: 0.8, ease: EASE };
+    return inView
+      ? { initial: { y: '108%' }, whileInView: { y: '0%' }, viewport: { once: true, margin: '-12% 0px' }, transition }
+      : { initial: { y: '108%' }, animate: { y: '0%' }, exit: { y: '-108%', transition: { duration: 0.32, ease: EASE } }, transition };
+  };
+  return (
+    <span className={className}>
+      {lines.map((line, index) => (
+        <span key={index} className="block overflow-hidden pb-[0.08em] -mb-[0.08em]">
+          <motion.span className={`block ${lineClassName}`} {...motionProps(index)}>{line}</motion.span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Scroll-in reveal with a slight 3D lift. */
+export function Reveal({ children, className = '', delay = 0, y = 40 }: { children: ReactNode; className?: string; delay?: number; y?: number }) {
+  return (
+    <motion.div
+      className={className}
+      initial={{ opacity: 0, y, rotateX: 8 }}
+      whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+      viewport={{ once: true, margin: '-8% 0px' }}
+      transition={{ delay, duration: 0.85, ease: EASE }}
+      style={{ transformPerspective: 1200 }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/** Card that tilts toward the cursor and shows a moving glare. */
+export function TiltCard({ children, className = '', max = 7, glare = true, base }: {
+  children: ReactNode;
+  className?: string;
+  max?: number;
+  glare?: boolean;
+  base?: { rotateX?: number; rotateY?: number; rotateZ?: number };
+}) {
+  const { x, y, handlers } = usePointerTilt(140, 16);
+  const rotateY = useTransform(x, (v) => (base?.rotateY ?? 0) + v * max);
+  const rotateX = useTransform(y, (v) => (base?.rotateX ?? 0) - v * max);
+  const glareX = useTransform(x, (v) => `${50 + v * 40}%`);
+  const glareY = useTransform(y, (v) => `${50 + v * 40}%`);
+  const glareBg = useTransform([glareX, glareY], ([gx, gy]) => `radial-gradient(420px circle at ${gx} ${gy}, rgba(255,255,255,0.22), transparent 55%)`);
+  return (
+    <motion.div
+      {...handlers}
+      className={`relative [transform-style:preserve-3d] ${className}`}
+      style={{ rotateX, rotateY, rotateZ: base?.rotateZ ?? 0, transformPerspective: 1400 }}
+      whileHover={{ scale: 1.015 }}
+      transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+    >
+      {children}
+      {glare && <motion.span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit]" style={{ background: glareBg }} />}
+    </motion.div>
+  );
+}
+
+function CoinLogo({ size }: { size: number }) {
+  const id = useId();
+  return (
+    <svg viewBox="0 0 130 130" width={size} height={size} aria-hidden="true" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 drop-shadow-[2px_4px_3px_rgba(120,70,0,0.45)]">
+      <defs>
+        <linearGradient id={`${id}-s`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#FFFFFF" />
+          <stop offset="0.45" stopColor="#D9D4F2" />
+          <stop offset="0.7" stopColor="#A79FD6" />
+          <stop offset="1" stopColor="#ECE8FF" />
+        </linearGradient>
+      </defs>
+      <polyline points="30,104 65,24 100,104" fill="none" stroke={`url(#${id}-s)`} strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points="44,86 62,70 72,78 90,58" fill="none" stroke={`url(#${id}-s)`} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points="79,56 91,56 91,68" fill="none" stroke={`url(#${id}-s)`} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function CoinFace({ size, back = false }: { size: number; back?: boolean }) {
+  return (
+    <div
+      className="absolute inset-0 rounded-full [backface-visibility:hidden]"
+      style={{
+        transform: `${back ? 'rotateY(180deg) ' : ''}translateZ(${size * 0.055}px)`,
+        background: 'repeating-conic-gradient(from 0deg, #E7A626 0deg 2.2deg, #FFD965 2.2deg 4.4deg)',
+      }}
+    >
+      <div
+        className="absolute rounded-full"
+        style={{
+          inset: size * 0.05,
+          background: 'radial-gradient(circle at 34% 28%, #FFF6CF 0%, #FFD54A 26%, #F5B623 58%, #D48E10 86%, #B87508 100%)',
+          boxShadow: 'inset 0 0 0 3px rgba(255,240,180,0.7), inset -8px -10px 24px rgba(150,90,0,0.45), inset 10px 10px 20px rgba(255,255,255,0.45)',
+        }}
+      >
+        <div className="absolute rounded-full border-2 border-[#FFE58A]/70" style={{ inset: size * 0.06 }} />
+        <CoinLogo size={size * 0.58} />
+      </div>
+    </div>
+  );
+}
+
+/** A real 3D coin: two faces plus a reeded edge built from thin slices. */
+export function Coin3D({ size, rotateY, rotateX, className = '' }: {
+  size: number;
+  rotateY?: MotionValue<number>;
+  rotateX?: MotionValue<number>;
+  className?: string;
+}) {
+  const slices = 44;
+  const radius = size / 2;
+  const thickness = size * 0.11;
+  const sliceWidth = (2 * Math.PI * radius) / slices + 1.2;
+  return (
+    <div aria-hidden="true" className={`relative ${className}`} style={{ width: size, height: size, perspective: size * 6 }}>
+      <motion.div className="absolute inset-0 [transform-style:preserve-3d]" style={{ rotateY, rotateX }}>
+        {Array.from({ length: slices }, (_, index) => (
+          <span
+            key={index}
+            className="absolute left-1/2 top-1/2 block"
+            style={{
+              width: sliceWidth,
+              height: thickness,
+              marginLeft: -sliceWidth / 2,
+              marginTop: -thickness / 2,
+              transform: `rotateZ(${(index * 360) / slices}deg) translateY(${-radius + 0.5}px) rotateX(90deg)`,
+              background: `linear-gradient(90deg, #A86A06, ${index % 2 ? '#F2B53A' : '#D99A1C'}, #A86A06)`,
+            }}
+          />
+        ))}
+        <CoinFace size={size} />
+        <CoinFace size={size} back />
+      </motion.div>
+    </div>
+  );
+}
+
+export function OrbitRing({ className = '' }: { className?: string }) {
+  return (
+    <div aria-hidden="true" className={`pointer-events-none absolute ${className}`}>
+      <svg viewBox="0 0 400 140" className="h-full w-full overflow-visible">
+        <ellipse cx="200" cy="70" rx="196" ry="62" fill="none" stroke="#8B7BB8" strokeOpacity="0.55" strokeWidth="1.4" />
+      </svg>
+      <span className="lp-orbit lp-orbit-a" />
+      <span className="lp-orbit lp-orbit-b" />
+      <span className="lp-orbit lp-orbit-c" />
+    </div>
+  );
+}
+
+export function useStageTilt(x: MotionValue<number>, y: MotionValue<number>, base: { rx: number; ry: number }, range = 7) {
+  const rotateY = useTransform(x, (v) => base.ry + v * range);
+  const rotateX = useTransform(y, (v) => base.rx - v * range * 0.7);
+  return { rotateX, rotateY };
+}
+
+/** Renders children at a fixed design size and scales them down to fit the available width. */
+export function ScaleToFit({ width, height, children, className = '' }: { width: number; height: number; children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const update = () => setScale(Math.min(1, node.clientWidth / width));
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [width]);
+  return (
+    <div ref={ref} className={`w-full ${className}`}>
+      <div className="relative mx-auto" style={{ width: width * scale, height: height * scale }}>
+        <div className="absolute left-0 top-0 origin-top-left" style={{ width, height, transform: `scale(${scale})` }}>{children}</div>
+      </div>
+    </div>
+  );
+}

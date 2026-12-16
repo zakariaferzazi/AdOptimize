@@ -16,7 +16,7 @@ describe('homepage', () => {
     vi.stubGlobal('React', React);
     const hero = renderToStaticMarkup(React.createElement(Hero));
     expect(hero).toContain('Your Google Ads agent. Built to take action.');
-    expect(hero).toContain('Start Now');
+    expect(hero).toContain('Get free audit');
     expect(hero).toContain('Build campaigns from a prompt');
     expect(hero).toContain('find wasted spend');
     expect(hero).toContain('keywords and negatives');

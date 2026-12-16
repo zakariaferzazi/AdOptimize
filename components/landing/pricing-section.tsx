@@ -1,75 +1,145 @@
-import { Check } from 'lucide-react';
-import { PlanCta } from '@/components/billing/plan-cta';
-import { landing } from './landing-ui';
-import { FREE_PLAN_SUMMARY } from '@/lib/plans';
-import { LandingPrimaryCta } from './session-cta';
-import { ProPlanFeatures, proFeatures } from '@/components/billing/pro-plan-features';
+'use client';
 
-const buttonBase = 'mt-8 inline-flex h-12 w-full items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9] motion-reduce:transition-none disabled:opacity-60';
+import Link from 'next/link';
+import { motion, useScroll, useSpring, useTransform } from 'motion/react';
+import { ArrowUpRight } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { PlanCta } from '@/components/billing/plan-cta';
+import { ProPlanFeatures } from '@/components/billing/pro-plan-features';
+import { BrandLogoIcon } from '@/components/ui/brand-logo';
+import { FREE_PLAN_SUMMARY } from '@/lib/plans';
+import { Coin3D, EASE, MaskLines, Reveal, usePointerTilt } from './fx';
+import { lp } from './landing-style';
+import { LandingPrimaryCta } from './session-cta';
+
+const planButton = 'mt-8 inline-flex h-14 w-full items-center justify-center rounded-full px-6 py-3 text-base font-semibold transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none disabled:opacity-60';
+
+const proCard = 'flex h-full min-w-0 flex-col rounded-[28px] border border-white/15 bg-[linear-gradient(160deg,rgba(124,58,237,0.55)_0%,rgba(46,16,101,0.92)_55%,rgba(30,8,72,0.96)_100%)] p-8 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_40px_80px_-30px_rgba(0,0,0,0.6)] backdrop-blur-xl [backface-visibility:hidden] sm:p-9';
+
+function ProArticle({ interval, active }: { interval: 'monthly' | 'yearly'; active: boolean }) {
+  const yearly = interval === 'yearly';
+  return (
+    <article
+      aria-hidden={!active}
+      inert={!active}
+      className={`${proCard} [grid-area:card] ${yearly ? '[transform:rotateY(180deg)]' : ''}`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-lg font-bold">{yearly ? 'Pro Yearly' : 'Pro Monthly'}</h3>
+        {yearly && <span className="rounded-full bg-[#FBBF24] px-3 py-1 text-xs font-bold text-[#2E1065]">Best value</span>}
+      </div>
+      <p className="mt-6 flex items-baseline gap-1.5">
+        <span className={`${lp.display} text-6xl`}>{yearly ? '$99' : '$29'}</span>
+        <span className="text-base font-medium text-white/70">/ {yearly ? 'year' : 'month'}</span>
+      </p>
+      <p className="mt-3 text-sm text-white/70">{yearly ? 'About $8.25 per month, billed yearly. Saves $249 compared with monthly.' : 'Billed monthly. Cancel anytime.'}</p>
+      <p className="mt-4 text-[15px] leading-6 text-white/90">Manage campaigns with the agent, review reports and track approved changes.</p>
+      <ProPlanFeatures dark />
+      <PlanCta interval={interval} label={yearly ? 'Start Pro yearly' : 'Start Pro monthly'} className={`${planButton} bg-white text-[#2E1065] shadow-[0_16px_36px_-14px_rgba(0,0,0,0.6)] hover:bg-[#F5F3FF]`} />
+      <Link href="/pricing" className="mt-4 inline-flex items-center justify-center gap-1 text-sm font-semibold text-white/85 underline decoration-white/30 underline-offset-4 hover:text-white">
+        See Pro pricing <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+      </Link>
+    </article>
+  );
+}
 
 export function PricingSection() {
+  const [yearly, setYearly] = useState(false);
+  const coinRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: coinRef, offset: ['start end', 'center center'] });
+  const spinIn = useTransform(scrollYProgress, [0, 1], [300, 0]);
+  const flip = useSpring(0, { stiffness: 90, damping: 16 });
+  const { x, y, handlers } = usePointerTilt(80, 16);
+  const coinY = useTransform([spinIn, flip, x] as const, ([s, f, px]: number[]) => s + f + px * 25);
+  const coinX = useTransform(y, (v) => -v * 18);
+  const cardTilt = useTransform(x, (v) => v * 5);
+  const freeRotate = useTransform(cardTilt, (v) => 10 + v);
+  const proRotate = useTransform(cardTilt, (v) => -10 + v);
+
+  const choose = (value: boolean) => {
+    setYearly(value);
+    flip.set(value ? 360 : 0);
+  };
+
   return (
-    <section id="pricing" className={`${landing.container} ${landing.section} scroll-mt-24`} aria-labelledby="pricing-heading">
-      <div className="mx-auto max-w-2xl text-center">
-        <p className={landing.label}>Free &amp; Pro</p>
-        <h2 id="pricing-heading" className={landing.h2}>Audit for free. Put the agent to work with Pro.</h2>
-        <p className={landing.lead}>Start with a free Google Ads audit. Upgrade for the dashboard, campaign management and an agent that turns your decisions into approved account changes.</p>
-      </div>
-
-      <div className="mx-auto mt-12 grid max-w-6xl gap-6 lg:grid-cols-3">
-        <article className="flex min-w-0 flex-col rounded-xl border border-[#DDD6FE] bg-white p-8 shadow-sm">
-          <h3 className="text-lg font-bold text-[#2E1065]">Free</h3>
-          <p className="mt-6 flex items-baseline gap-1.5"><span className="text-5xl font-extrabold tracking-tight text-[#2E1065]">$0</span><span className="text-base font-medium text-[#6B7280]">per month</span></p>
-          <p className="mt-3 text-sm text-[#6B7280]">No card required.</p>
-          <div className="mt-6 flex-1 border-t border-[#DDD6FE] pt-6">
-            <p className="text-sm font-bold text-[#2E1065]">AI Ads Audit only</p>
-            <p className="mt-4 text-sm leading-6 text-[#1F2937]">{FREE_PLAN_SUMMARY}</p>
-            <p className="mt-4 text-sm leading-6 text-[#6B7280]">Read-only findings and CSV export. Connect your Google Ads account in Settings.</p>
+    <section id="pricing" className={`relative overflow-hidden ${lp.darkBg} py-24 text-white sm:py-32`} aria-labelledby="pricing-heading" {...handlers}>
+      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/3 h-[480px] w-[480px] -translate-x-1/2 rounded-full bg-[#FBBF24]/15 blur-[120px]" />
+      <div className={`${lp.container} relative`}>
+        <div className="text-center">
+          <p className={lp.eyebrowGold}>03 / Pricing</p>
+          <h2 id="pricing-heading" className={`${lp.display} mt-5 text-[clamp(2.8rem,7vw,5.6rem)]`}>
+            <MaskLines inView lines={['Choose your plan.']} />
+          </h2>
+          <div role="group" aria-label="Billing interval" className="mt-9 inline-flex rounded-full border border-white/15 bg-white/[0.07] p-1 text-sm backdrop-blur">
+            {[false, true].map((value) => (
+              <button
+                key={String(value)}
+                type="button"
+                aria-pressed={yearly === value}
+                onClick={() => choose(value)}
+                className={`relative rounded-full px-6 py-2.5 font-semibold transition-colors ${yearly === value ? 'text-[#2E1065]' : 'text-white/70 hover:text-white'}`}
+              >
+                {yearly === value && <motion.span layoutId="billing-pill" className="absolute inset-0 rounded-full bg-white" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />}
+                <span className="relative">{value ? 'Yearly' : 'Monthly'}</span>
+              </button>
+            ))}
           </div>
-          <LandingPrimaryCta className="mt-8 w-full" />
-        </article>
-        <article className="flex min-w-0 flex-col rounded-xl border border-[#DDD6FE] bg-white p-8 shadow-sm">
-          <h3 className="text-lg font-bold text-[#2E1065]">Pro Monthly</h3>
-          <p className="mt-6 flex items-baseline gap-1.5">
-            <span className="text-5xl font-extrabold tracking-tight text-[#2E1065]">$29</span>
-            <span className="text-base font-medium text-[#6B7280]">per month</span>
-          </p>
-          <p className="mt-3 text-sm text-[#6B7280]">Billed monthly. Cancel anytime.</p>
-          <ProPlanFeatures />
-          <PlanCta interval="monthly" label="Start Pro monthly" className={`${buttonBase} border border-[#6D28D9] bg-transparent text-[#6D28D9] hover:bg-[#F5F3FF]`} />
-        </article>
-
-        <article className="relative flex min-w-0 flex-col rounded-xl border-2 border-[#6D28D9] bg-white p-8 shadow-sm">
-          <span className="absolute -top-3 left-8 rounded-full bg-[#FBBF24] px-3 py-1 text-xs font-bold text-[#2E1065]">Best value</span>
-          <h3 className="text-lg font-bold text-[#2E1065]">Pro Yearly</h3>
-          <p className="mt-6 flex items-baseline gap-1.5">
-            <span className="text-5xl font-extrabold tracking-tight text-[#2E1065]">$99</span>
-            <span className="text-base font-medium text-[#6B7280]">per year</span>
-          </p>
-          <p className="mt-3 text-sm text-[#6B7280]">About $8.25 per month, billed yearly. Saves $249 compared with monthly.</p>
-          <ProPlanFeatures />
-          <PlanCta interval="yearly" label="Start Pro yearly" className={`${buttonBase} bg-[#6D28D9] text-white hover:bg-[#5B21B6]`} />
-        </article>
-      </div>
-
-      <div className="mx-auto mt-14 max-w-5xl">
-        <div className="max-w-2xl">
-          <p className={landing.label}>Put the agent to work</p>
-          <h3 className={landing.h2}>Less manual work. More time to grow.</h3>
-          <p className={landing.lead}>From your next campaign launch to your next budget decision, delegate the Google Ads work to an agent that can act on your behalf.</p>
         </div>
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {proFeatures.map((feature) => (
-            <article key={feature.title} className={landing.card}>
-              <Check className="h-5 w-5 text-[#6D28D9]" aria-hidden="true" />
-              <h4 className="mt-4 text-base font-bold text-[#2E1065]">{feature.title}</h4>
-              <p className="mt-2 text-sm leading-6 text-[#6B7280]">{feature.description}</p>
-            </article>
-          ))}
+
+        <div className="mt-16 grid grid-cols-[minmax(0,1fr)] items-center gap-12 lg:grid-cols-[1fr_auto_1fr] lg:gap-10 [perspective:1600px]">
+          <Reveal>
+            <motion.article
+              className="relative flex min-w-0 flex-col rounded-[28px] border border-white/70 bg-[linear-gradient(160deg,rgba(255,255,255,0.98),rgba(240,234,255,0.92))] p-8 text-[#2E1065] shadow-[inset_0_1px_0_#fff,0_40px_80px_-30px_rgba(0,0,0,0.55)] sm:p-9"
+              style={{ rotateY: freeRotate, transformPerspective: 1600 }}
+            >
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F5F3FF] shadow-[inset_0_0_0_1px_#DDD6FE]"><BrandLogoIcon size={26} className="h-6.5 w-6.5" /></span>
+                <h3 className="text-lg font-bold">Free</h3>
+              </div>
+              <p className="mt-6 flex items-baseline gap-1.5">
+                <span className={`${lp.display} text-6xl`}>$0</span>
+                <span className="text-base font-medium text-[#4C3A78]/70">/ month</span>
+              </p>
+              <p className="mt-4 text-[15px] leading-6 text-[#4C3A78]">Five read-only audits each calendar month (UTC), with CSV exports. No card required.</p>
+              <div className="mt-6 border-t border-[#2E1065]/10 pt-6">
+                <p className="text-sm font-bold">AI Ads Audit only</p>
+                <p className="mt-3 text-sm leading-6 text-[#1F2937]">{FREE_PLAN_SUMMARY}</p>
+                <p className="mt-3 text-sm leading-6 text-[#6B7280]">Read-only findings and CSV export. Connect your Google Ads account in Settings.</p>
+              </div>
+              <LandingPrimaryCta className={`${lp.pillPrimary} mt-8 w-full`} />
+            </motion.article>
+          </Reveal>
+
+          <div ref={coinRef} className="order-first flex flex-col items-center lg:order-none">
+            <div className="relative">
+              <div aria-hidden="true" className="absolute -bottom-8 left-1/2 h-8 w-40 -translate-x-1/2 rounded-[50%] bg-black/40 blur-xl" />
+              <Coin3D size={210} rotateY={coinY} rotateX={coinX} className="lp-float-slow" />
+            </div>
+            <motion.p
+              key={String(yearly)}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, ease: EASE }}
+              className="mt-10 text-center"
+            >
+              <span className="block text-2xl font-extrabold text-[#FBBF24]">Save $249</span>
+              <span className="text-sm text-white/70">with yearly billing</span>
+            </motion.p>
+          </div>
+
+          <Reveal delay={0.1}>
+            <motion.div className="[perspective:1600px]" style={{ rotateY: proRotate, transformPerspective: 1600 }}>
+              <motion.div
+                className="grid [grid-template-areas:'card'] [transform-style:preserve-3d]"
+                animate={{ rotateY: yearly ? 180 : 0 }}
+                transition={{ duration: 0.8, ease: EASE }}
+              >
+                <ProArticle interval="monthly" active={!yearly} />
+                <ProArticle interval="yearly" active={yearly} />
+              </motion.div>
+            </motion.div>
+          </Reveal>
         </div>
-        <p className="mt-8 text-center text-sm text-[#6B7280]">
-          {FREE_PLAN_SUMMARY}
-        </p>
       </div>
     </section>
   );
