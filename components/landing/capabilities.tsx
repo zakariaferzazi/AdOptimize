@@ -95,9 +95,9 @@ export function Capabilities() {
                 <MaskLines inView lines={['What can I', <span key="h" className="text-[#7C3AED]">hand off?</span>]} />
               </h2>
             </div>
-            <div className="relative order-2 mx-auto mt-4 flex h-[clamp(12rem,43vh,26rem)] w-full items-center justify-center" {...handlers}>
+            <div className="relative order-2 mx-auto mt-4 flex h-[clamp(12rem,50vh,32rem)] w-full items-center justify-center" {...handlers}>
               <div aria-hidden="true" className="absolute bottom-[8%] left-1/2 h-5 w-[60%] -translate-x-1/2 rounded-[50%] bg-[#4C1D95]/30 blur-lg" />
-              <div className="relative h-full w-full max-w-[min(86vw,46vh)]">
+              <div className="relative h-full w-full max-w-[min(86vw,54vh)]">
                 <StudioCanvas rotateX={rotateX} rotateY={modelY} variant={model} label="Capability model" load={loadHandOff} />
                 <motion.div className="absolute inset-[13%] peer-data-[studio=ready]:invisible [perspective:1000px]" style={{ rotateX, rotateY }}>
                   <AnimatePresence mode="wait" initial={false}>

@@ -2,10 +2,13 @@
 
 import Link from 'next/link';
 import { animate, motion, useInView, useMotionValue, useReducedMotion, type MotionValue } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Counter, MaskLines, Reveal, ScaleToFit } from './fx';
 import { lp } from './landing-style';
 import { LandingAuditCta } from './session-cta';
+import { StudioCanvas } from './studio-canvas';
+
+const AUDIT_CANVAS = { width: 800, height: 480 };
 
 type Tone = { face: string; shade: string; light: string };
 
@@ -36,12 +39,13 @@ const bars = [
   { label: 'Shopping · UK', tone: tones.gold, now: 31.4, previous: 22.17 },
 ];
 
-const MAX_H = 270;
+const MAX_H = 390;
 const MAX_V = 32;
-const BAR_W = 112;
+const BAR_W = 142;
+const COLUMN_W = AUDIT_CANVAS.width / 3;
+const loadAudit = () => import('./audit-scene').then(({ mountAuditChart }) => mountAuditChart);
 
-function Bar({ value, tone, label, index, visible }: { value: number; tone: Tone; label: string; index: number; visible: boolean }) {
-  const height = useMotionValue(0);
+function Bar({ value, tone, label, index, visible, height }: { value: number; tone: Tone; label: string; index: number; visible: boolean; height: MotionValue<number> }) {
   const reduced = useReducedMotion();
   useEffect(() => {
     if (!visible) return;
@@ -52,15 +56,17 @@ function Bar({ value, tone, label, index, visible }: { value: number; tone: Tone
   }, [visible, value, index, height, reduced]);
 
   return (
-    <div className="relative flex flex-col items-center" style={{ width: BAR_W + DEPTH + 32 }}>
-      <div className="relative w-full" style={{ height: MAX_H + DEPTH + 16 }}>
-        <div className="absolute bottom-0 left-0 drop-shadow-[0_8px_6px_#15062f88]"><Cuboid width={BAR_W + 32} height={9} tone={tones.plinth} depth={DEPTH + 4} /></div>
-        <div className="absolute bottom-[12px] left-4"><Cuboid width={BAR_W} height={height} tone={tone} /></div>
+    <div className="relative flex flex-col items-center" style={{ width: COLUMN_W }}>
+      <div className="lp-audit-css relative w-full" style={{ height: AUDIT_CANVAS.height }}>
+        <div className="absolute bottom-[28px] left-1/2 -translate-x-1/2 drop-shadow-[0_8px_6px_#15062f88]" style={{ marginLeft: -DEPTH / 2 }}>
+          <Cuboid width={BAR_W + 56} height={12} tone={tones.plinth} depth={DEPTH + 4} />
+          <div className="absolute bottom-[12px] left-7"><Cuboid width={BAR_W} height={height} tone={tone} /></div>
+        </div>
       </div>
-      <p className="mt-5 text-center text-[36px] leading-none font-extrabold tabular-nums tracking-tight text-white sm:text-[32px]">
+      <p className="mt-3 text-center text-[44px] leading-none font-extrabold tabular-nums tracking-tight text-white">
         <Counter value={value} decimals={2} prefix="$" />
       </p>
-      <p className="mt-2 text-center text-[22px] leading-none font-medium text-white/80 sm:text-sm">{label}</p>
+      <p className="mt-3 text-center text-[20px] leading-none font-medium text-white/80">{label}</p>
     </div>
   );
 }
@@ -69,6 +75,11 @@ export function FreeAudit() {
   const [period, setPeriod] = useState<'previous' | 'now'>('now');
   const chartRef = useRef<HTMLDivElement>(null);
   const visible = useInView(chartRef, { once: true, margin: '-15% 0px' });
+  const still = useMotionValue(0);
+  const first = useMotionValue(0);
+  const second = useMotionValue(0);
+  const third = useMotionValue(0);
+  const heights = useMemo(() => [first, second, third], [first, second, third]);
 
   return (
     <section id="free-audit" className={`relative overflow-hidden ${lp.darkBg} py-20 text-white sm:py-24`} aria-labelledby="free-audit-heading">
@@ -107,11 +118,15 @@ export function FreeAudit() {
                 ))}
               </div>
             </div>
-            <ScaleToFit width={612} height={MAX_H + DEPTH + 112}>
-              <div className="flex items-end justify-between px-2">
-                {bars.map((bar, index) => (
-                  <Bar key={bar.label} index={index} label={bar.label} tone={bar.tone} value={period === 'now' ? bar.now : bar.previous} visible={visible} />
-                ))}
+            <ScaleToFit width={AUDIT_CANVAS.width} height={AUDIT_CANVAS.height + 100}>
+              <div className="relative">
+                <StudioCanvas rotateX={still} rotateY={still} extras={heights} label="Audit chart" load={loadAudit} className="absolute inset-x-0 top-0 h-[480px]" />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-x-[6%] top-[440px] h-8 rounded-[50%] bg-[#12042d]/60 blur-xl" />
+                <div className="relative flex items-end justify-between peer-data-[studio=ready]:[&_.lp-audit-css]:invisible">
+                  {bars.map((bar, index) => (
+                    <Bar key={bar.label} index={index} label={bar.label} tone={bar.tone} height={heights[index]} value={period === 'now' ? bar.now : bar.previous} visible={visible} />
+                  ))}
+                </div>
               </div>
             </ScaleToFit>
             <p className="mt-6 text-center text-xs text-white/55">Example data · Two periods of equal length</p>

@@ -51,7 +51,7 @@ Connect Advertising Account
 
 ## Homepage 3D scenes
 
-The pricing coin and four capability models share a lazy-loaded Three.js studio.
+The free-audit chart, pricing coin and four capability models share a lazy-loaded Three.js studio.
 The meshes and reflections are generated locally; no external model or HDR asset
 is fetched. The studio renders on motion, selection, or resize updates while in
 view, caps pixel density at 2, and holds a static pose with reduced motion enabled.

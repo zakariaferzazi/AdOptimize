@@ -6,12 +6,14 @@ import type { mountStudio } from './coin-scene';
 
 type Mount = (host: HTMLDivElement) => ReturnType<typeof mountStudio>;
 
-export function StudioCanvas({ rotateX, rotateY, variant, load, label }: {
+export function StudioCanvas({ rotateX, rotateY, variant, extras, load, label, className = 'absolute inset-0' }: {
   rotateX: MotionValue<number>;
   rotateY: MotionValue<number>;
   variant?: MotionValue<number>;
+  extras?: MotionValue<number>[];
   load: () => Promise<Mount>;
   label: string;
+  className?: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -27,7 +29,7 @@ export function StudioCanvas({ rotateX, rotateY, variant, load, label }: {
     let frame = 0;
     let contextLost = false;
     let createScene: Mount | undefined;
-    const draw = () => scene?.render(reducedMotion.matches ? 0 : rotateX.get(), reducedMotion.matches ? 0 : rotateY.get(), variant?.get() ?? 0);
+    const draw = () => scene?.render(reducedMotion.matches ? 0 : rotateX.get(), reducedMotion.matches ? 0 : rotateY.get(), variant?.get() ?? 0, extras?.map((value) => value.get()));
     const render = () => {
       frame = 0;
       if (!scene || !visible || document.hidden || contextLost) return;
@@ -92,6 +94,7 @@ export function StudioCanvas({ rotateX, rotateY, variant, load, label }: {
     const unsubscribeX = rotateX.on('change', motionChanged);
     const unsubscribeY = rotateY.on('change', motionChanged);
     const unsubscribeVariant = variant?.on('change', invalidate);
+    const unsubscribeExtras = extras?.map((value) => value.on('change', invalidate)) ?? [];
     reducedMotion.addEventListener('change', invalidate);
     document.addEventListener('visibilitychange', invalidate);
     return () => {
@@ -102,13 +105,14 @@ export function StudioCanvas({ rotateX, rotateY, variant, load, label }: {
       unsubscribeX();
       unsubscribeY();
       unsubscribeVariant?.();
+      unsubscribeExtras.forEach((unsubscribe) => unsubscribe());
       reducedMotion.removeEventListener('change', invalidate);
       document.removeEventListener('visibilitychange', invalidate);
       disposeScene();
     };
-  }, [label, load, rotateX, rotateY, variant]);
+  }, [extras, label, load, rotateX, rotateY, variant]);
 
   return (
-    <div ref={host} aria-hidden="true" data-studio={ready ? 'ready' : 'fallback'} className={`peer pointer-events-none absolute inset-0 ${ready ? '' : 'invisible'}`} />
+    <div ref={host} aria-hidden="true" data-studio={ready ? 'ready' : 'fallback'} className={`peer pointer-events-none ${className} ${ready ? '' : 'invisible'}`} />
   );
 }
