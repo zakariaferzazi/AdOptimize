@@ -31,7 +31,7 @@ function useFitScale(designWidth: number, designHeight: number) {
     if (!node) return;
     const update = () => {
       const byHeight = node.clientHeight > 0 ? (node.clientHeight - 70) / designHeight : 1;
-      setScale(Math.max(0.4, Math.min(1, node.clientWidth / designWidth, byHeight)));
+      setScale(Math.max(0.12, Math.min(1.55, node.clientWidth / designWidth, byHeight)));
     };
     update();
     const observer = new ResizeObserver(update);
@@ -136,7 +136,7 @@ export function Hero() {
           </ol>
         </div>
 
-        <div className="relative mx-auto grid h-full w-full max-w-[1320px] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-2 px-5 pb-40 pt-24 sm:px-10 hero-wide:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] hero-wide:grid-rows-1 hero-wide:items-center hero-wide:gap-6 hero-wide:pb-24 hero-wide:pt-20">
+        <div className={`${lp.container} relative grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-2 pb-40 pt-20 sm:pt-24 hero-wide:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] hero-wide:grid-rows-1 hero-wide:items-center hero-wide:gap-6 hero-wide:pr-0 hero-wide:pb-24 hero-wide:pt-20`}>
           <div className="relative z-10 flex flex-col hero-wide:-mt-10" aria-hidden="true">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={stage} className="flex flex-col">
@@ -159,10 +159,10 @@ export function Hero() {
             </AnimatePresence>
           </div>
 
-          <div ref={fitRef} className="relative flex min-h-0 flex-col items-center justify-center hero-wide:h-full">
+          <div ref={fitRef} className="relative flex min-h-0 flex-col items-center justify-end hero-wide:h-full hero-wide:justify-center">
             <div className="relative shrink-0" style={{ width: DESIGN_W * fitScale, height: DESIGN_H * fitScale }}>
               <div className="absolute left-0 top-0 origin-top-left" style={{ width: DESIGN_W, height: DESIGN_H, transform: `scale(${fitScale})` }}>
-                <div className="absolute bottom-[-10px] left-1/2 -translate-x-1/2"><GlassPodium width={520} /></div>
+                <div className="absolute bottom-[-10px] left-1/2 -translate-x-1/2 hero-wide:left-[56%]"><GlassPodium width={640} /></div>
                 <div className="absolute inset-0 [perspective:1500px]">
                   <motion.div className="absolute inset-0 flex items-center justify-center [transform-style:preserve-3d]" style={{ rotateX: tiltX, rotateY: tiltY, rotateZ: -4 }}>
                     <AnimatePresence mode="wait" initial={false}>
@@ -210,7 +210,7 @@ export function Hero() {
           </div>
         </div>
 
-        <div className="absolute bottom-14 left-5 z-20 sm:left-10 hero-wide:bottom-12">
+        <div className="absolute bottom-14 left-[clamp(1rem,6vw,8rem)] z-20 hero-wide:bottom-12">
           <LandingPrimaryCta className={lp.pillPrimary} />
           <p className="mt-2.5 text-xs font-medium text-[#4C3A78]/80 sm:text-sm">5 free audits a month. No card required.</p>
         </div>

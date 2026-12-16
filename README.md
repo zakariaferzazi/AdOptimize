@@ -49,15 +49,14 @@ Connect Advertising Account
       Optimize Again
 ```
 
-## Homepage pricing coin
+## Homepage 3D scenes
 
-The pricing coin uses a lazy-loaded Three.js renderer in
-`components/landing/coin-scene.ts`, mounted by `components/landing/pricing-coin.tsx`.
-Its bevelled mesh, ridged edge, raised logo and studio reflections are generated
-locally; no external model or HDR asset is fetched. It renders on motion/resize
-updates only while visible, caps pixel density at 2, and holds a static pose with
-reduced motion enabled. WebGL initialization failures and context loss are logged
-and display the CSS fallback without blocking pricing or checkout controls.
+The pricing coin and four capability models share a lazy-loaded Three.js studio.
+The meshes and reflections are generated locally; no external model or HDR asset
+is fetched. The studio renders on motion, selection, or resize updates while in
+view, caps pixel density at 2, and holds a static pose with reduced motion enabled.
+WebGL initialization failures and context loss are logged and display a CSS or SVG
+fallback without blocking the page controls.
 
 ## Deployment
 

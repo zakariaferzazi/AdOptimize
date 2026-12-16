@@ -1,29 +1,31 @@
 'use client';
 
 import Link from 'next/link';
-import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransform, type MotionValue } from 'motion/react';
+import { animate, motion, useInView, useMotionValue, useReducedMotion, type MotionValue } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { Counter, MaskLines, Reveal, ScaleToFit } from './fx';
 import { lp } from './landing-style';
 import { LandingAuditCta } from './session-cta';
 
-type Tone = { front: string; side: string; top: string };
+type Tone = { face: string; shade: string; light: string };
 
 const tones: Record<'lavender' | 'violet' | 'gold' | 'plinth', Tone> = {
-  lavender: { front: 'linear-gradient(90deg,#D9CCFF 0%,#C4B2F7 55%,#B39DF0 100%)', side: 'linear-gradient(180deg,#9F86E6,#8467D6)', top: '#EEE7FF' },
-  violet: { front: 'linear-gradient(90deg,#8B5CF6 0%,#7C3AED 55%,#6D28D9 100%)', side: 'linear-gradient(180deg,#5B21B6,#4C1D95)', top: '#B49CFB' },
-  gold: { front: 'linear-gradient(90deg,#FFD866 0%,#FBBF24 55%,#F2A814 100%)', side: 'linear-gradient(180deg,#D98A06,#B86E04)', top: '#FFE9A3' },
-  plinth: { front: 'linear-gradient(90deg,#FFFFFF,#ECE7FA)', side: 'linear-gradient(180deg,#CFC5EE,#B8ABE3)', top: '#FFFFFF' },
+  lavender: { face: '#a98bde', shade: '#7c58b7', light: '#e3cbff' },
+  violet: { face: '#7638d9', shade: '#4f19a5', light: '#b18af9' },
+  gold: { face: '#d4a137', shade: '#ac7514', light: '#ffe789' },
+  plinth: { face: '#e0d3fa', shade: '#9c83c3', light: '#fcf7ff' },
 };
 
 const DEPTH = 34;
 
 function Cuboid({ width, height, tone, depth = DEPTH }: { width: number; height: number | MotionValue<number>; tone: Tone; depth?: number }) {
+  const plinth = typeof height === 'number';
+  const grooves = plinth ? '' : 'repeating-linear-gradient(90deg,#fff1 0 1px,transparent 1px 7px,#230b5d16 7px 8px),';
   return (
-    <div className="relative" style={{ width: width + depth, height: typeof height === 'number' ? height + depth : undefined }}>
-      <motion.div className="absolute bottom-0 left-0" style={{ width, height, background: tone.front, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.25)' }} />
-      <motion.div className="absolute bottom-0 origin-bottom-left" style={{ left: width, width: depth, height, background: tone.side, skewY: -45 }} />
-      <motion.div className="absolute left-0 origin-bottom-left" style={{ bottom: height, width, height: depth, background: tone.top, skewX: -45, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.45)' }} />
+    <div className="relative" style={{ width: width + depth, height: plinth ? height : undefined }}>
+      <motion.div className="absolute bottom-0 origin-bottom-left rounded-r-[4px]" style={{ left: width - 2, width: depth + 2, height, skewY: -45, background: `linear-gradient(90deg,${tone.shade},${tone.face} 92%,${tone.light})` }} />
+      <motion.div className="absolute left-0 origin-bottom-left rounded-[6px]" style={{ bottom: height, width, height: depth, skewX: -45, background: `linear-gradient(165deg,${tone.light},${tone.face})`, boxShadow: 'inset 0 -2px 1px #fffd,inset 0 1px 1px #fff8' }} />
+      <motion.div className="absolute bottom-0 left-0 rounded-[4px]" style={{ width, height, background: `${grooves}linear-gradient(90deg,${tone.light},${tone.face} 12% 87%,${tone.shade})`, boxShadow: 'inset 0 2px 1px #fff6,inset 0 -3px 3px #2a105d55' }} />
     </div>
   );
 }
@@ -34,13 +36,12 @@ const bars = [
   { label: 'Shopping · UK', tone: tones.gold, now: 31.4, previous: 22.17 },
 ];
 
-const MAX_H = 250;
+const MAX_H = 270;
 const MAX_V = 32;
-const BAR_W = 92;
+const BAR_W = 112;
 
 function Bar({ value, tone, label, index, visible }: { value: number; tone: Tone; label: string; index: number; visible: boolean }) {
   const height = useMotionValue(0);
-  const lift = useTransform(height, (h) => -h - DEPTH - 8);
   const reduced = useReducedMotion();
   useEffect(() => {
     if (!visible) return;
@@ -51,15 +52,15 @@ function Bar({ value, tone, label, index, visible }: { value: number; tone: Tone
   }, [visible, value, index, height, reduced]);
 
   return (
-    <div className="relative flex flex-col items-center">
-      <div className="relative" style={{ width: BAR_W + DEPTH, height: MAX_H + DEPTH + 44 }}>
-        <motion.p className="absolute bottom-0 left-0 text-center text-[26px] font-extrabold tabular-nums tracking-tight text-white" style={{ y: lift, width: BAR_W }}>
-          <Counter value={value} decimals={2} prefix="$" />
-        </motion.p>
-        <div className="absolute bottom-0 left-0"><Cuboid width={BAR_W} height={height} tone={tone} /></div>
+    <div className="relative flex flex-col items-center" style={{ width: BAR_W + DEPTH + 32 }}>
+      <div className="relative w-full" style={{ height: MAX_H + DEPTH + 16 }}>
+        <div className="absolute bottom-0 left-0 drop-shadow-[0_8px_6px_#15062f88]"><Cuboid width={BAR_W + 32} height={9} tone={tones.plinth} depth={DEPTH + 4} /></div>
+        <div className="absolute bottom-[12px] left-4"><Cuboid width={BAR_W} height={height} tone={tone} /></div>
       </div>
-      <div className="-ml-[14px] -mt-px"><Cuboid width={BAR_W + 28} height={16} tone={tones.plinth} /></div>
-      <p className="mt-3 text-sm font-medium text-white/80">{label}</p>
+      <p className="mt-5 text-center text-[36px] leading-none font-extrabold tabular-nums tracking-tight text-white sm:text-[32px]">
+        <Counter value={value} decimals={2} prefix="$" />
+      </p>
+      <p className="mt-2 text-center text-[22px] leading-none font-medium text-white/80 sm:text-sm">{label}</p>
     </div>
   );
 }
@@ -70,9 +71,7 @@ export function FreeAudit() {
   const visible = useInView(chartRef, { once: true, margin: '-15% 0px' });
 
   return (
-    <section id="free-audit" className={`relative overflow-hidden ${lp.darkBg} py-24 text-white sm:py-32`} aria-labelledby="free-audit-heading">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-40 top-10 h-[520px] w-[720px] rounded-full bg-[#7C3AED]/40 blur-[120px]" />
-      <div aria-hidden="true" className="pointer-events-none absolute -left-40 bottom-0 h-[380px] w-[520px] rounded-full bg-[#1E0752]/70 blur-[100px]" />
+    <section id="free-audit" className={`relative overflow-hidden ${lp.darkBg} py-20 text-white sm:py-24`} aria-labelledby="free-audit-heading">
       <div className={`${lp.container} relative grid grid-cols-[minmax(0,1fr)] items-center gap-14 lg:grid-cols-[0.85fr_1.15fr]`}>
         <div>
           <p className={lp.eyebrowGold}>01 / Free Google Ads audit</p>
@@ -91,7 +90,7 @@ export function FreeAudit() {
 
         <Reveal delay={0.1}>
           <div ref={chartRef}>
-            <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+            <div className="mb-4 flex flex-col items-center gap-3">
               <p className="text-sm font-semibold text-white/90">Cost per conversion</p>
               <div role="group" aria-label="Reporting period" className="inline-flex rounded-full border border-white/15 bg-white/[0.07] p-1 text-sm backdrop-blur">
                 {([['previous', 'Previous period'], ['now', 'This period']] as const).map(([key, text]) => (
@@ -108,7 +107,7 @@ export function FreeAudit() {
                 ))}
               </div>
             </div>
-            <ScaleToFit width={560} height={MAX_H + DEPTH + 44 + 84}>
+            <ScaleToFit width={612} height={MAX_H + DEPTH + 112}>
               <div className="flex items-end justify-between px-2">
                 {bars.map((bar, index) => (
                   <Bar key={bar.label} index={index} label={bar.label} tone={bar.tone} value={period === 'now' ? bar.now : bar.previous} visible={visible} />

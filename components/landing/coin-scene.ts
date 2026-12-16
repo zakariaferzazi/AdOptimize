@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 function createCoin() {
   const coin = new THREE.Group();
   const gold = new THREE.MeshStandardMaterial({ color: '#ffb923', metalness: 1, roughness: 0.2 });
-  const faceGold = new THREE.MeshStandardMaterial({ color: '#b77b16', metalness: 1, roughness: 0.68, envMapIntensity: 0.2 });
+  const faceGold = new THREE.MeshStandardMaterial({ color: '#b67513', metalness: 1, roughness: 0.76, envMapIntensity: 0.17 });
   const silver = new THREE.MeshStandardMaterial({ color: '#bcb2df', metalness: 1, roughness: 0.23 });
 
   // Revolve a bevelled cross-section so even the silhouette stays round edge-on.
@@ -28,7 +28,7 @@ function createCoin() {
     bevelSize: 0.004, bevelSegments: 2, steps: 1,
   });
   reedGeometry.translate(0, 0, -0.07);
-  const reeds = new THREE.InstancedMesh(reedGeometry, gold, 120);
+  const reeds = new THREE.InstancedMesh(reedGeometry, gold, 136);
   const placement = new THREE.Object3D();
   for (let i = 0; i < reeds.count; i++) {
     const angle = i * Math.PI * 2 / reeds.count;
@@ -78,12 +78,12 @@ function createCoin() {
       [0.13, -0.17, 0.13], [0.43, 0.24, 0.13],
     ], 0.034, gold);
     roundedStroke(face, [[0.25, 0.24, 0.13], [0.43, 0.24, 0.13], [0.45, 0.04, 0.13]], 0.034, gold);
-    roundedStroke(face, [[-0.54, -0.68, 0.19], [-0.08, 0.62, 0.19], [0.61, -0.61, 0.19]], 0.057, silver);
+    roundedStroke(face, [[-0.52, -0.68, 0.19], [-0.08, 0.61, 0.19], [0.61, -0.60, 0.19]], 0.067, silver);
 
     const starShape = new THREE.Shape();
     for (let i = 0; i < 8; i++) {
       const angle = Math.PI / 2 + i * Math.PI / 4;
-      const radius = i % 2 === 0 ? 0.205 : 0.073;
+      const radius = i % 2 === 0 ? 0.185 : 0.071;
       const x = Math.cos(angle) * radius;
       const y = Math.sin(angle) * radius;
       if (i === 0) starShape.moveTo(x, y);
@@ -101,7 +101,7 @@ function createCoin() {
   return coin;
 }
 
-export function mountCoin(host: HTMLDivElement) {
+export function mountStudio(host: HTMLDivElement, model: THREE.Group, pose: (x: number, y: number, variant: number) => void) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setClearColor(0, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -139,14 +139,13 @@ export function mountCoin(host: HTMLDivElement) {
   rimLight.position.set(3, 1, -3);
   scene.add(rimLight);
 
-  const coin = createCoin();
-  coin.traverse((object) => {
+  model.traverse((object) => {
     if (object instanceof THREE.Mesh) {
       object.castShadow = true;
       object.receiveShadow = true;
     }
   });
-  scene.add(coin);
+  scene.add(model);
   const resize = () => {
     const { width, height } = host.getBoundingClientRect();
     if (!width || !height) return;
@@ -159,14 +158,14 @@ export function mountCoin(host: HTMLDivElement) {
   return {
     canvas: renderer.domElement,
     resize,
-    render(x: number, y: number) {
-      coin.rotation.set(THREE.MathUtils.degToRad(x - 5), THREE.MathUtils.degToRad(y - 12), -0.06);
+    render(x: number, y: number, variant: number) {
+      pose(x, y, variant);
       renderer.render(scene, camera);
     },
     dispose() {
       const geometries = new Set<THREE.BufferGeometry>();
       const materials = new Set<THREE.Material>();
-      coin.traverse((object) => {
+      model.traverse((object) => {
         if (object instanceof THREE.Mesh) {
           geometries.add(object.geometry);
           const items = Array.isArray(object.material) ? object.material : [object.material];
@@ -182,4 +181,11 @@ export function mountCoin(host: HTMLDivElement) {
       renderer.domElement.remove();
     },
   };
+}
+
+export function mountCoin(host: HTMLDivElement) {
+  const coin = createCoin();
+  return mountStudio(host, coin, (x, y) => {
+    coin.rotation.set(THREE.MathUtils.degToRad(x - 5), THREE.MathUtils.degToRad(y - 12), -0.06);
+  });
 }

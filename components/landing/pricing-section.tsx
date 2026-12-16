@@ -30,7 +30,7 @@ function ProArticle({ interval, active }: { interval: 'monthly' | 'yearly'; acti
         {yearly && <span className="rounded-full bg-[#FBBF24] px-3 py-1 text-xs font-bold text-[#2E1065]">Best value</span>}
       </div>
       <p className="mt-6 flex items-baseline gap-1.5">
-        <span className={`${lp.display} text-6xl`}>{yearly ? '$99' : '$29'}</span>
+        <span className={`${lp.display} text-6xl lg:text-[clamp(3.75rem,5.8vw,6rem)]`}>{yearly ? '$99' : '$29'}</span>
         <span className="text-base font-medium text-white/70">/ {yearly ? 'year' : 'month'}</span>
       </p>
       <p className="mt-3 text-sm text-white/70">{yearly ? 'About $8.25 per month, billed yearly. Saves $249 compared with monthly.' : 'Billed monthly. Cancel anytime.'}</p>
@@ -47,15 +47,15 @@ function ProArticle({ interval, active }: { interval: 'monthly' | 'yearly'; acti
 export function PricingSection() {
   const [yearly, setYearly] = useState(false);
   const coinRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: coinRef, offset: ['start end', 'center center'] });
+  const { scrollYProgress } = useScroll({ target: coinRef, offset: ['start end', 'start 55%'] });
   const spinIn = useTransform(scrollYProgress, [0, 1], [300, 0]);
   const flip = useSpring(0, { stiffness: 90, damping: 16 });
   const { x, y, handlers } = usePointerTilt(80, 16);
   const coinY = useTransform([spinIn, flip, x] as const, ([s, f, px]: number[]) => s + f + px * 25);
   const coinX = useTransform(y, (v) => -v * 18);
   const cardTilt = useTransform(x, (v) => v * 5);
-  const freeRotate = useTransform(cardTilt, (v) => 10 + v);
-  const proRotate = useTransform(cardTilt, (v) => -10 + v);
+  const freeRotate = useTransform(cardTilt, (v) => -10 + v);
+  const proRotate = useTransform(cardTilt, (v) => 10 + v);
 
   const choose = (value: boolean) => {
     setYearly(value);
@@ -63,12 +63,11 @@ export function PricingSection() {
   };
 
   return (
-    <section id="pricing" className={`relative overflow-hidden ${lp.darkBg} py-24 text-white sm:py-32`} aria-labelledby="pricing-heading" {...handlers}>
-      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/3 h-[480px] w-[480px] -translate-x-1/2 rounded-full bg-[#FBBF24]/15 blur-[120px]" />
+    <section id="pricing" className="relative overflow-hidden bg-[radial-gradient(ellipse_at_50%_57%,#7945d7_0%,#53269b_40%,#321763_75%,#210e42_100%)] py-20 text-white sm:py-24" aria-labelledby="pricing-heading" {...handlers}>
       <div className={`${lp.container} relative`}>
         <div className="text-center">
           <p className={lp.eyebrowGold}>03 / Pricing</p>
-          <h2 id="pricing-heading" className={`${lp.display} mt-5 text-[clamp(2.8rem,7vw,5.6rem)]`}>
+          <h2 id="pricing-heading" className={`${lp.display} mt-5 text-[clamp(2.8rem,7vw,6.6rem)]`}>
             <MaskLines inView lines={['Choose your plan.']} />
           </h2>
           <div role="group" aria-label="Billing interval" className="mt-9 inline-flex rounded-full border border-white/15 bg-white/[0.07] p-1 text-sm backdrop-blur">
@@ -87,7 +86,7 @@ export function PricingSection() {
           </div>
         </div>
 
-        <div className="mt-16 grid grid-cols-[minmax(0,1fr)] items-center gap-12 lg:grid-cols-[1fr_auto_1fr] lg:gap-10 [perspective:1600px]">
+        <div className="mt-12 grid grid-cols-[minmax(0,1fr)] items-start gap-12 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-[clamp(1rem,2.8vw,4rem)] [perspective:1600px]">
           <Reveal>
             <motion.article
               className="relative flex min-w-0 flex-col rounded-[28px] border border-white/70 bg-[linear-gradient(160deg,rgba(255,255,255,0.98),rgba(240,234,255,0.92))] p-8 text-[#2E1065] shadow-[inset_0_1px_0_#fff,0_40px_80px_-30px_rgba(0,0,0,0.55)] sm:p-9"
@@ -98,7 +97,7 @@ export function PricingSection() {
                 <h3 className="text-lg font-bold">Free</h3>
               </div>
               <p className="mt-6 flex items-baseline gap-1.5">
-                <span className={`${lp.display} text-6xl`}>$0</span>
+                <span className={`${lp.display} text-6xl lg:text-[clamp(3.75rem,5.8vw,6rem)]`}>$0</span>
                 <span className="text-base font-medium text-[#4C3A78]/70">/ month</span>
               </p>
               <p className="mt-4 text-[15px] leading-6 text-[#4C3A78]">Five read-only audits each calendar month (UTC), with CSV exports. No card required.</p>
@@ -111,9 +110,9 @@ export function PricingSection() {
             </motion.article>
           </Reveal>
 
-          <div ref={coinRef} className="order-first flex flex-col items-center lg:order-none">
+          <div ref={coinRef} className="order-first flex flex-col items-center lg:order-none lg:pt-5">
             <div className="relative">
-              <div aria-hidden="true" className="absolute -bottom-8 left-1/2 h-8 w-40 -translate-x-1/2 rounded-[50%] bg-black/40 blur-xl" />
+              <div aria-hidden="true" className="absolute bottom-1 left-1/2 h-5 w-2/3 -translate-x-1/2 rounded-[50%] bg-[#1c093d]/50 blur-xl" />
               <PricingCoin rotateY={coinY} rotateX={coinX} />
             </div>
             <motion.p
@@ -121,9 +120,9 @@ export function PricingSection() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, ease: EASE }}
-              className="mt-10 text-center"
+              className="mt-5 text-center"
             >
-              <span className="block text-2xl font-extrabold text-[#FBBF24]">Save $249</span>
+              <span className="block text-lg font-extrabold text-[#FFD12E]">Save $249</span>
               <span className="text-sm text-white/70">with yearly billing</span>
             </motion.p>
           </div>

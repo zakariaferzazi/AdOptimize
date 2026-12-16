@@ -47,9 +47,9 @@ export function GlassSphere({ size, className = '', style, x, y }: {
         x,
         y,
         background:
-          'radial-gradient(circle at 32% 28%, rgba(255,255,255,0.98) 0 5%, rgba(244,238,255,0.92) 14%, rgba(214,198,252,0.82) 42%, rgba(160,130,238,0.86) 74%, rgba(120,88,220,0.92) 100%)',
+          'radial-gradient(ellipse at 27% 22%, #fff 0%, #fffc 5%, transparent 19%), radial-gradient(ellipse at 74% 79%, #f8efff99, transparent 28%), radial-gradient(circle at 34% 30%, #f5eaff38 22%, #c3ade578 60%, #8764beaa 82%, #f4e7ffad 100%)',
         boxShadow:
-          'inset -10px -12px 22px rgba(76,29,149,0.32), inset 8px 8px 16px rgba(255,255,255,0.7), 0 24px 34px -16px rgba(76,29,149,0.45)',
+          'inset 0 0 0 1px #fff8, inset 0 0 8px #fff9, 0 16px 28px -12px #4c1d9577',
         ...style,
       }}
     />
@@ -57,16 +57,16 @@ export function GlassSphere({ size, className = '', style, x, y }: {
 }
 
 export function GlassPodium({ width, className = '' }: { width: number; className?: string }) {
-  const h = width * 0.22;
+  const h = width * 0.14;
   return (
-    <div aria-hidden="true" className={`pointer-events-none relative ${className}`} style={{ width, height: h + 26 }}>
+    <div aria-hidden="true" className={`pointer-events-none relative ${className}`} style={{ width, height: h + 15 }}>
       <div className="absolute inset-x-[6%] bottom-[-18px] h-10 rounded-[50%] bg-[#5B21B6]/25 blur-2xl" />
       <div
         className="absolute inset-x-0 bottom-0 rounded-[50%]"
         style={{
           height: h,
-          background: 'linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(214,200,252,0.92) 38%, rgba(170,146,238,0.85) 100%)',
-          boxShadow: 'inset 0 -8px 18px rgba(255,255,255,0.75), 0 26px 50px -24px rgba(76,29,149,0.55)',
+          background: 'linear-gradient(90deg,#9680c9,#c5afe6 34%,#b396da 70%,#9176c0)',
+          boxShadow: 'inset 0 -1.5px 0 #fffb, inset 0 -5px 9px #f7eaff55, 0 22px 35px -17px #542d8c88',
         }}
       />
       <div
@@ -74,12 +74,11 @@ export function GlassPodium({ width, className = '' }: { width: number; classNam
         style={{
           height: h,
           background:
-            'radial-gradient(ellipse 52% 46% at 50% 46%, rgba(124,88,220,0.55) 0%, rgba(188,168,248,0.55) 42%, rgba(240,234,255,0.92) 74%, rgba(255,255,255,0.98) 100%)',
-          border: '1.5px solid rgba(255,255,255,0.98)',
-          boxShadow: 'inset 0 -10px 22px rgba(124,58,237,0.22), inset 0 6px 14px rgba(255,255,255,0.9)',
+            'radial-gradient(ellipse 55% 55% at 51% 45%, #4323748c 0%, #865cb786 41%, transparent 100%), linear-gradient(105deg,#c6b5e7,#c4ace9 50%,#a386d0)',
+          border: '1px solid #fff',
+          boxShadow: 'inset 0 -6px 14px #f6eaff88, inset 0 4px 10px #fff9',
         }}
       />
-      <div className="absolute inset-x-[7%] top-[9%] rounded-[50%] border border-white/80" style={{ height: h * 0.8 }} />
     </div>
   );
 }
@@ -87,7 +86,7 @@ export function GlassPodium({ width, className = '' }: { width: number; classNam
 function StackCoin({ w }: { w: number }) {
   const h = w * 0.34;
   const t = w * 0.13;
-  const ridges = 'repeating-linear-gradient(90deg, #B7791F 0 2px, #F4C04A 2px 4px, #E3A72F 4px 6px)';
+  const ridges = 'linear-gradient(180deg,#fff1a9b3,transparent 27%,#6b370077 89%,#ffd56999), repeating-linear-gradient(90deg,#a1620e 0 1px,#fdd56b 1px 2px,#bf811c 2px 3px)';
   return (
     <span className="absolute left-0 block" style={{ width: w, height: h + t }}>
       <span className="absolute inset-x-0 block" style={{ top: h / 2, height: t, background: ridges }} />
@@ -380,7 +379,7 @@ export function CoinFallback({ size, rotateY, rotateX, className = '' }: {
 export function OrbitRing({ className = '' }: { className?: string }) {
   return (
     <div aria-hidden="true" className={`pointer-events-none absolute ${className}`}>
-      <svg viewBox="0 0 400 140" className="h-full w-full overflow-visible">
+      <svg viewBox="0 0 400 140" preserveAspectRatio="none" className="h-full w-full overflow-visible">
         <ellipse cx="200" cy="70" rx="196" ry="62" fill="none" stroke="#8B7BB8" strokeOpacity="0.55" strokeWidth="1.4" />
       </svg>
       <span className="lp-orbit lp-orbit-a" />
