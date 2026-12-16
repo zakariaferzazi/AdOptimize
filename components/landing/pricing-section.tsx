@@ -8,7 +8,8 @@ import { PlanCta } from '@/components/billing/plan-cta';
 import { ProPlanFeatures } from '@/components/billing/pro-plan-features';
 import { BrandLogoIcon } from '@/components/ui/brand-logo';
 import { FREE_PLAN_SUMMARY } from '@/lib/plans';
-import { Coin3D, EASE, MaskLines, Reveal, usePointerTilt } from './fx';
+import { EASE, MaskLines, Reveal, usePointerTilt } from './fx';
+import { PricingCoin } from './pricing-coin';
 import { lp } from './landing-style';
 import { LandingPrimaryCta } from './session-cta';
 
@@ -113,7 +114,7 @@ export function PricingSection() {
           <div ref={coinRef} className="order-first flex flex-col items-center lg:order-none">
             <div className="relative">
               <div aria-hidden="true" className="absolute -bottom-8 left-1/2 h-8 w-40 -translate-x-1/2 rounded-[50%] bg-black/40 blur-xl" />
-              <Coin3D size={210} rotateY={coinY} rotateX={coinX} className="lp-float-slow" />
+              <PricingCoin rotateY={coinY} rotateX={coinX} />
             </div>
             <motion.p
               key={String(yearly)}

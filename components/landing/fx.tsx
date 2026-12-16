@@ -342,8 +342,8 @@ function CoinFace({ size, back = false }: { size: number; back?: boolean }) {
   );
 }
 
-/** A real 3D coin: two faces plus a reeded edge built from thin slices. */
-export function Coin3D({ size, rotateY, rotateX, className = '' }: {
+/** CSS fallback for browsers without WebGL. */
+export function CoinFallback({ size, rotateY, rotateX, className = '' }: {
   size: number;
   rotateY?: MotionValue<number>;
   rotateX?: MotionValue<number>;

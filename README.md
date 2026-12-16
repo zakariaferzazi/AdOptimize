@@ -49,6 +49,16 @@ Connect Advertising Account
       Optimize Again
 ```
 
+## Homepage pricing coin
+
+The pricing coin uses a lazy-loaded Three.js renderer in
+`components/landing/coin-scene.ts`, mounted by `components/landing/pricing-coin.tsx`.
+Its bevelled mesh, ridged edge, raised logo and studio reflections are generated
+locally; no external model or HDR asset is fetched. It renders on motion/resize
+updates only while visible, caps pixel density at 2, and holds a static pose with
+reduced motion enabled. WebGL initialization failures and context loss are logged
+and display the CSS fallback without blocking pricing or checkout controls.
+
 ## Deployment
 
 The AI agent stores conversations, proposals and execution records in Cloudflare D1.
