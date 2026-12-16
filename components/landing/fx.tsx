@@ -273,14 +273,30 @@ function CoinLogo({ size }: { size: number }) {
       <defs>
         <linearGradient id={`${id}-s`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="0.45" stopColor="#D9D4F2" />
-          <stop offset="0.7" stopColor="#A79FD6" />
-          <stop offset="1" stopColor="#ECE8FF" />
+          <stop offset="0.18" stopColor="#F8F7FF" />
+          <stop offset="0.42" stopColor="#CBC6EA" />
+          <stop offset="0.64" stopColor="#8F86C2" />
+          <stop offset="0.82" stopColor="#DDD9F5" />
+          <stop offset="1" stopColor="#FFFFFF" />
         </linearGradient>
+        <linearGradient id={`${id}-dark`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#7568A8" />
+          <stop offset="1" stopColor="#40366F" />
+        </linearGradient>
+        <filter id={`${id}-shadow`} x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="2.2" />
+        </filter>
       </defs>
+      <g opacity="0.75" filter={`url(#${id}-shadow)`}>
+        <polyline points="34,108 69,28 104,108" fill="none" stroke="#553B22" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+      <polyline points="30,104 65,24 100,104" fill="none" stroke={`url(#${id}-dark)`} strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" transform="translate(4 5)" />
       <polyline points="30,104 65,24 100,104" fill="none" stroke={`url(#${id}-s)`} strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points="44,86 62,70 72,78 90,58" fill="none" stroke={`url(#${id}-dark)`} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" transform="translate(3 4)" />
       <polyline points="44,86 62,70 72,78 90,58" fill="none" stroke={`url(#${id}-s)`} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points="79,56 91,56 91,68" fill="none" stroke={`url(#${id}-dark)`} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" transform="translate(3 4)" />
       <polyline points="79,56 91,56 91,68" fill="none" stroke={`url(#${id}-s)`} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M34 103L65 29" fill="none" stroke="#FFFFFF" strokeOpacity="0.8" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -291,18 +307,35 @@ function CoinFace({ size, back = false }: { size: number; back?: boolean }) {
       className="absolute inset-0 rounded-full [backface-visibility:hidden]"
       style={{
         transform: `${back ? 'rotateY(180deg) ' : ''}translateZ(${size * 0.055}px)`,
-        background: 'repeating-conic-gradient(from 0deg, #E7A626 0deg 2.2deg, #FFD965 2.2deg 4.4deg)',
+        background:
+          'repeating-conic-gradient(from 0deg, #B77A12 0deg 0.9deg, #F8CE55 0.9deg 2deg, #FFE887 2deg 2.55deg, #C88A18 2.55deg 3.6deg)',
+        boxShadow: '0 8px 22px rgba(100,54,0,0.38), inset 0 0 0 1px #FFF1A3',
       }}
     >
+      <div className="absolute rounded-full" style={{ inset: size * 0.025, border: `${Math.max(2, size * 0.012)}px solid rgba(255,237,154,0.95)`, boxShadow: 'inset 0 0 0 2px rgba(150,91,8,0.45), 0 0 0 1px rgba(255,255,255,0.5)' }} />
       <div
         className="absolute rounded-full"
         style={{
           inset: size * 0.05,
-          background: 'radial-gradient(circle at 34% 28%, #FFF6CF 0%, #FFD54A 26%, #F5B623 58%, #D48E10 86%, #B87508 100%)',
-          boxShadow: 'inset 0 0 0 3px rgba(255,240,180,0.7), inset -8px -10px 24px rgba(150,90,0,0.45), inset 10px 10px 20px rgba(255,255,255,0.45)',
+          background:
+            'radial-gradient(circle at 31% 22%, #FFFBE1 0%, #FFE58A 12%, #FFD45A 29%, #F2B82C 54%, #D79517 78%, #A96A08 100%)',
+          boxShadow:
+            'inset 0 0 0 3px rgba(255,240,180,0.82), inset 0 0 0 5px rgba(173,105,10,0.28), inset -10px -12px 28px rgba(146,79,0,0.48), inset 12px 12px 24px rgba(255,255,255,0.42)',
         }}
       >
-        <div className="absolute rounded-full border-2 border-[#FFE58A]/70" style={{ inset: size * 0.06 }} />
+        <div
+          className="absolute rounded-full"
+          style={{
+            inset: size * 0.055,
+            border: `${Math.max(1, size * 0.006)}px solid rgba(255,247,184,0.72)`,
+            boxShadow: 'inset 0 0 0 1px rgba(167,101,8,0.36), 0 1px 2px rgba(255,255,255,0.35)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute left-[9%] top-[7%] h-[44%] w-[32%] rounded-[50%] opacity-70 blur-[3px]"
+          style={{ background: 'radial-gradient(ellipse at center, rgba(255,255,255,0.95), rgba(255,255,255,0) 68%)', transform: 'rotate(-34deg)' }}
+        />
         <CoinLogo size={size * 0.58} />
       </div>
     </div>
@@ -316,7 +349,7 @@ export function Coin3D({ size, rotateY, rotateX, className = '' }: {
   rotateX?: MotionValue<number>;
   className?: string;
 }) {
-  const slices = 44;
+  const slices = 96;
   const radius = size / 2;
   const thickness = size * 0.11;
   const sliceWidth = (2 * Math.PI * radius) / slices + 1.2;
