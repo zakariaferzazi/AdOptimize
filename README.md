@@ -51,7 +51,7 @@ Connect Advertising Account
 
 ## Homepage 3D scenes
 
-The free-audit chart, pricing coin and four capability models share a lazy-loaded Three.js studio.
+The hero podium, free-audit chart, pricing coin and four capability models share a lazy-loaded Three.js studio.
 The meshes and reflections are generated locally; no external model or HDR asset
 is fetched. The studio renders on motion, selection, or resize updates while in
 view, supersamples at 2x on standard displays (up to 3x on high-density displays),
@@ -66,6 +66,13 @@ emissive halos. Its text and icons stay native HTML/SVG, front-facing and free o
 blur filters; the panel dimensions, content and surface palette are unchanged.
 WebGL initialization failures and context loss are logged and display a CSS or SVG
 fallback without blocking the page controls.
+
+## Sign-up
+
+Sign-up has three steps: Account, Plan, and Connect Google Ads. Free users can
+open their workspace after connecting or skipping. Users who select Pro can
+activate their selected interval from Billing after setup; selecting Pro does
+not charge the user or unlock paid access.
 
 ## Deployment
 

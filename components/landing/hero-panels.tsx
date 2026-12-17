@@ -52,7 +52,7 @@ export function PromptPanel({ onSend }: { onSend: () => void }) {
         <span className={`${tile} flex h-12 w-12 shrink-0 items-center justify-center text-[#E9DDFF]`}>
           <MessageSquareMore className="h-5 w-5" aria-hidden="true" />
         </span>
-        <div className={`${tile} h-[84px] flex-1 px-4 py-3.5 text-[19px] leading-7 text-white/95`}>
+        <div className={`${tile} h-[84px] flex-1 px-4 py-3.5 text-xl leading-7 text-white/95`}>
           <span className="sr-only">{PROMPT}</span>
           <span aria-hidden="true">{PROMPT.slice(0, typed)}<span className="lp-caret ml-0.5 inline-block h-[1.05em] w-[2px] translate-y-[3px] bg-white" /></span>
         </div>

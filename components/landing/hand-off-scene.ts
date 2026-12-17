@@ -3,11 +3,11 @@ import { mountStudio } from './coin-scene';
 
 export function mountHandOff(host: HTMLDivElement) {
   const model = new THREE.Group();
-  const gold = new THREE.MeshStandardMaterial({ color: '#ffbf2d', metalness: 0.84, roughness: 0.24 });
-  const violet = new THREE.MeshPhysicalMaterial({ color: '#7628d7', metalness: 0.37, roughness: 0.27, clearcoat: 0.75 });
-  const lilac = new THREE.MeshPhysicalMaterial({ color: '#b18ae5', metalness: 0.42, roughness: 0.25, clearcoat: 0.8 });
+  const gold = new THREE.MeshStandardMaterial({ color: '#ffbf2d', metalness: 0.94, roughness: 0.27 });
+  const violet = new THREE.MeshPhysicalMaterial({ color: '#7628d7', metalness: 0.48, roughness: 0.32, clearcoat: 0.65, clearcoatRoughness: 0.21 });
+  const lilac = new THREE.MeshPhysicalMaterial({ color: '#b18ae5', metalness: 0.55, roughness: 0.28, clearcoat: 0.65, clearcoatRoughness: 0.19 });
   const dark = new THREE.MeshStandardMaterial({ color: '#321069', metalness: 0.28, roughness: 0.38 });
-  const lens = new THREE.MeshPhysicalMaterial({ color: '#e3cbff', roughness: 0.2, metalness: 0.24, transparent: true, opacity: 0.42, depthWrite: false });
+  const lens = new THREE.MeshPhysicalMaterial({ color: '#e3cbff', roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.16, transparent: true, opacity: 0.28, depthWrite: false });
 
   function mesh(parent: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0) {
     const part = new THREE.Mesh(geometry, material);
@@ -19,7 +19,7 @@ export function mountHandOff(host: HTMLDivElement) {
   function solid(parent: THREE.Group, points: [number, number][], depth: number, bevel: number, material: THREE.Material, z = 0) {
     const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
     shape.closePath();
-    return mesh(parent, new THREE.ExtrudeGeometry(shape, { depth, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 4, steps: 1 }), material, 0, 0, z - depth / 2);
+    return mesh(parent, new THREE.ExtrudeGeometry(shape, { depth, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 8, steps: 1 }), material, 0, 0, z - depth / 2);
   }
 
   function ring(parent: THREE.Group, radius: number, tube: number, material: THREE.Material, x: number, y: number, z = 0) {

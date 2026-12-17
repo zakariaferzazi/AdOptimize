@@ -66,7 +66,7 @@ function Bar({ value, tone, label, index, visible, height }: { value: number; to
       <p className="mt-3 text-center text-[44px] leading-none font-extrabold tabular-nums tracking-tight text-white">
         <Counter value={value} decimals={2} prefix="$" />
       </p>
-      <p className="mt-3 text-center text-[20px] leading-none font-medium text-white/80">{label}</p>
+      <p className="mt-3 text-center text-[24px] leading-none font-medium text-white/80">{label}</p>
     </div>
   );
 }
@@ -83,14 +83,14 @@ export function FreeAudit() {
 
   return (
     <section id="free-audit" className={`relative overflow-hidden ${lp.darkBg} py-20 text-white sm:py-24`} aria-labelledby="free-audit-heading">
-      <div className={`${lp.container} relative grid grid-cols-[minmax(0,1fr)] items-center gap-14 lg:grid-cols-[0.85fr_1.15fr]`}>
+      <div className={`${lp.container} relative grid grid-cols-[minmax(0,1fr)] items-center gap-7 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14`}>
         <div>
           <p className={lp.eyebrowGold}>01 / Free Google Ads audit</p>
           <h2 id="free-audit-heading" className={`${lp.display} mt-6 text-[clamp(3rem,8vw,6rem)]`}>
             <MaskLines inView lines={['Where did', 'the budget', <>go<span className="text-[#FBBF24]">?</span></>]} />
           </h2>
           <Reveal delay={0.15}>
-            <p className="mt-8 max-w-md text-base leading-7 text-white/80 sm:text-lg">
+            <p className="mt-6 max-w-md text-[17px] leading-7 text-white/80 sm:mt-8 sm:text-lg">
               Connect Google Ads and pick a date range. Find searches that cost money without a conversion, check your return on ad spend and export your findings as a CSV.
             </p>
             <LandingAuditCta className={`${lp.pillWhite} mt-9 w-full sm:w-auto`} />

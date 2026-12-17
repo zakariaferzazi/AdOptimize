@@ -11,6 +11,7 @@ import {
   type MotionValue,
 } from 'motion/react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { StudioCanvas } from './studio-canvas';
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -56,29 +57,35 @@ export function GlassSphere({ size, className = '', style, x, y }: {
   );
 }
 
+const loadPodium = () => import('./podium-scene').then(({ mountPodium }) => mountPodium);
+
 export function GlassPodium({ width, className = '' }: { width: number; className?: string }) {
   const h = width * 0.14;
+  const still = useMotionValue(0);
   return (
     <div aria-hidden="true" className={`pointer-events-none relative ${className}`} style={{ width, height: h + 15 }}>
       <div className="absolute inset-x-[6%] bottom-[-18px] h-10 rounded-[50%] bg-[#5B21B6]/20 blur-md" />
-      <div
-        className="absolute inset-x-0 bottom-0 rounded-[50%]"
-        style={{
-          height: h,
-          background: 'linear-gradient(90deg,#9680c9,#c5afe6 34%,#b396da 70%,#9176c0)',
-          boxShadow: 'inset 0 -1px 0 #fffb, inset 0 -3px 4px #f7eaff55, 0 10px 16px -10px #542d8c66',
-        }}
-      />
-      <div
-        className="absolute inset-x-0 top-0 rounded-[50%]"
-        style={{
-          height: h,
-          background:
-            'radial-gradient(ellipse 55% 55% at 51% 45%, #4323748c 0%, #865cb786 41%, transparent 100%), linear-gradient(105deg,#c6b5e7,#c4ace9 50%,#a386d0)',
-          border: '1px solid #fff',
-          boxShadow: 'inset 0 -2px 3px #f6eaff88, inset 0 1px 2px #fff9',
-        }}
-      />
+      <StudioCanvas rotateX={still} rotateY={still} label="Hero podium" load={loadPodium} />
+      <div className="absolute inset-0 peer-data-[studio=ready]:invisible">
+        <div
+          className="absolute inset-x-0 bottom-0 rounded-[50%]"
+          style={{
+            height: h,
+            background: 'linear-gradient(90deg,#9680c9,#c5afe6 34%,#b396da 70%,#9176c0)',
+            boxShadow: 'inset 0 -1px 0 #fffb, inset 0 -3px 4px #f7eaff55, 0 10px 16px -10px #542d8c66',
+          }}
+        />
+        <div
+          className="absolute inset-x-0 top-0 rounded-[50%]"
+          style={{
+            height: h,
+            background:
+              'radial-gradient(ellipse 55% 55% at 51% 45%, #4323748c 0%, #865cb786 41%, transparent 100%), linear-gradient(105deg,#c6b5e7,#c4ace9 50%,#a386d0)',
+            border: '1px solid #fff',
+            boxShadow: 'inset 0 -2px 3px #f6eaff88, inset 0 1px 2px #fff9',
+          }}
+        />
+      </div>
     </div>
   );
 }
@@ -86,7 +93,7 @@ export function GlassPodium({ width, className = '' }: { width: number; classNam
 function StackCoin({ w }: { w: number }) {
   const h = w * 0.34;
   const t = w * 0.13;
-  const ridges = 'linear-gradient(180deg,#fff1a9b3,transparent 27%,#6b370077 89%,#ffd56999), repeating-linear-gradient(90deg,#a1620e 0 1px,#fdd56b 1px 2px,#bf811c 2px 3px)';
+  const ridges = 'linear-gradient(180deg,#fff1a988,transparent 22%,#6b370099 92%), linear-gradient(90deg,#6b370066,transparent 28% 72%,#6b370099), repeating-linear-gradient(90deg,#a1620e 0 1px,#fdd56b 1px 1.5px,#bf811c 1.5px 3px)';
   return (
     <span className="absolute left-0 block" style={{ width: w, height: h + t }}>
       <span className="absolute inset-x-0 block" style={{ top: h / 2, height: t, background: ridges }} />
@@ -96,7 +103,7 @@ function StackCoin({ w }: { w: number }) {
         style={{
           height: h,
           background: 'radial-gradient(ellipse at 40% 35%, #FFF3C4 0%, #FCD34D 35%, #F2B027 70%, #C98A12 100%)',
-          boxShadow: 'inset 0 0 0 2px rgba(201,138,18,0.55), inset 0 0 0 5px rgba(255,236,170,0.55)',
+          boxShadow: 'inset 0 0 0 1px #a1620e, inset 0 0 0 2px #fff3c4, inset 0 0 0 4px #d99a1c, 0 1px 1px #6b370066',
         }}
       />
     </span>

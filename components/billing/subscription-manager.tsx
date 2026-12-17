@@ -7,8 +7,12 @@ import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useAuthUser } from '@/hooks/use-auth-user';
 import { fetchBillingStatus, openPortal, type BillingStatus } from '@/lib/billing-client';
 import { FREE_PLAN_SUMMARY } from '@/lib/plans';
+import type { PlanInterval } from '@/lib/auth-redirect';
+import { PlanCta } from './plan-cta';
 
-export function SubscriptionManager() {
+const upgradeClass = 'rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white';
+
+export function SubscriptionManager({ preferredPlan }: { preferredPlan?: PlanInterval }) {
   const { user, ready } = useAuthUser();
   const [loaded, setLoaded] = useState<{ uid: string; status?: BillingStatus; error?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -93,7 +97,9 @@ export function SubscriptionManager() {
           </div>
           <div className="flex flex-wrap gap-3">
             {!status.hasAccess && status.status !== 'past_due' && (
-              <Link href="/sign-up" className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white">Upgrade to Pro</Link>
+              preferredPlan
+                ? <PlanCta interval={preferredPlan} label={preferredPlan === 'yearly' ? 'Activate Pro yearly' : 'Activate Pro monthly'} className={upgradeClass} />
+                : <Link href="/pricing" className={upgradeClass}>Upgrade to Pro</Link>
             )}
             {status.hasCustomer && (
               <button disabled={busy} onClick={() => { void portal(); }} className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold disabled:opacity-50">

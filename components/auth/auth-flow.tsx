@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { AppLoader } from '@/components/ui/app-loader';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { sendPasswordResetEmail, updateProfile, type User } from 'firebase/auth';
 import {
-  AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Eye, EyeOff, Lock, Mail, RefreshCw, ShieldCheck, User as UserIcon,
+  AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Eye, EyeOff, Lock, Mail, User as UserIcon,
 } from 'lucide-react';
 import { auth, signInWithEmail, signInWithGoogle, signUpWithEmail } from '@/lib/firebase';
 import { GoogleIcon } from '@/components/ui/google-icon';
@@ -15,13 +15,13 @@ import { AgentIcon } from '@/components/ui/ai-model-icons';
 import { BrandLogoIcon } from '@/components/ui/brand-logo';
 import { useAuthUser } from '@/hooks/use-auth-user';
 import { parseInterval, safeNext, type PlanInterval } from '@/lib/auth-redirect';
-import { BillingClientError, fetchBillingStatus, startCheckout, type BillingStatus } from '@/lib/billing-client';
+import { fetchBillingStatus, type BillingStatus } from '@/lib/billing-client';
 import { synchronizeServerSession } from '@/lib/auth-session';
 import { PostPaymentConnect } from '@/components/billing/post-payment-connect';
 import { FREE_PLAN_SUMMARY, FREE_WORKSPACE_PATHS } from '@/lib/plans';
 
 type Mode = 'sign-in' | 'sign-up';
-const STEPS = ['Account', 'Plan', 'Pro payment', 'Connect'];
+const STEPS = ['Account', 'Plan', 'Connect'];
 
 export function describeAuthError(error: unknown): string {
   const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
@@ -42,7 +42,7 @@ export function describeAuthError(error: unknown): string {
 
 export function Stepper({ current }: { current: number }) {
   return (
-    <ol className="grid grid-cols-4 gap-2 text-[11px] font-semibold sm:flex sm:items-center" aria-label="Sign-up progress">
+    <ol className="grid grid-cols-3 gap-2 text-[11px] font-semibold sm:flex sm:items-center" aria-label="Sign-up progress">
       {STEPS.map((label, index) => {
         const done = index < current;
         const active = index === current;
@@ -223,50 +223,37 @@ function AccountForm({ mode, next, onDone }: { mode: Mode; next: string; onDone:
 
 const PRO_FEATURES = ['AI Marketing Agent and campaign management', 'Dashboard, campaigns and reports', 'Audits without the Free monthly quota', 'Budget Optimizer'];
 
-function PlanStep({ user, status, initial, next }: { user: User; status: BillingStatus; initial: PlanInterval; next: string }) {
-  const router = useRouter();
+type SignupPlan = 'free' | PlanInterval;
+
+function PlanStep({ user, initial, onSelect }: { user: User; initial: PlanInterval; onSelect: (plan: SignupPlan) => void }) {
   const [interval, setInterval] = useState<PlanInterval>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const checkout = async () => {
-    if (busy) return;
-    setBusy(true); setError(null);
-    try {
-      await startCheckout(user, interval, true);
-    } catch (failure) {
-      if (failure instanceof BillingClientError && failure.status === 409) { router.replace('/billing'); return; }
-      setError(failure instanceof Error ? failure.message : 'Unable to open checkout.');
-      setBusy(false);
-    }
-  };
-
-  const continueFree = async () => {
+  const continueWith = async (choice: SignupPlan) => {
     if (busy) return;
     setBusy(true); setError(null);
     try {
       await synchronizeServerSession(user);
-      const destination = FREE_WORKSPACE_PATHS.includes(next) ? next : '/audit';
-      window.location.assign(`/welcome?next=${encodeURIComponent(destination)}`);
+      onSelect(choice);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Unable to open your free audit workspace.');
+      setError(failure instanceof Error ? failure.message : 'Unable to continue setup.');
     } finally { setBusy(false); }
   };
 
   return (
     <div className="space-y-4">
-      {status.environment === 'sandbox' && <p className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">Sandbox mode: checkout uses test payments only.</p>}
       {error && <p role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />{error}</p>}
       <div className="rounded-xl border border-[#DDD6FE] bg-[#F5F3FF] p-4">
         <h2 className="text-sm font-bold text-[#2E1065]">Free — AI Ads Audit</h2>
         <p className="mt-2 text-xs leading-5 text-slate-600">{FREE_PLAN_SUMMARY}</p>
-        <button type="button" disabled={busy} onClick={() => { void continueFree(); }} className="mt-3 w-full rounded-xl border border-[#6D28D9] px-4 py-3 text-sm font-semibold text-[#6D28D9] disabled:opacity-60">
+        <button type="button" disabled={busy} onClick={() => { void continueWith('free'); }} className="mt-3 w-full rounded-xl border border-[#6D28D9] px-4 py-3 text-sm font-semibold text-[#6D28D9] disabled:opacity-60">
           Continue with Free
         </button>
       </div>
       <div role="radiogroup" aria-label="Billing interval" className="grid grid-cols-2 gap-3">
         {([['monthly', '$29', 'per month', null], ['yearly', '$99', 'per year', 'Save 72%']] as const).map(([value, price, unit, badge]) => (
-          <button key={value} type="button" role="radio" aria-checked={interval === value} onClick={() => setInterval(value)}
+          <button key={value} type="button" role="radio" aria-checked={interval === value} disabled={busy} onClick={() => setInterval(value)}
             className={`relative rounded-xl border p-4 text-left transition-all ${interval === value ? 'border-[#6D28D9] ring-2 ring-[#6D28D9]/20 bg-[#F5F3FF]' : 'border-slate-200 hover:border-[#DDD6FE]'}`}>
             {badge && <span className="absolute -top-2 right-3 rounded-full bg-[#FBBF24] px-2 py-0.5 text-[10px] font-bold text-[#2E1065]">{badge}</span>}
             <div className="text-xs font-semibold capitalize text-slate-500">{value}</div>
@@ -278,10 +265,10 @@ function PlanStep({ user, status, initial, next }: { user: User; status: Billing
       <ul className="space-y-1.5 text-xs text-slate-600">
         {PRO_FEATURES.map((feature) => <li key={feature} className="flex items-start gap-2"><Check className="w-3.5 h-3.5 mt-0.5 text-[#6D28D9] shrink-0" />{feature}</li>)}
       </ul>
-      <button type="button" onClick={checkout} disabled={busy} className="w-full rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white text-sm font-semibold px-6 py-3 flex items-center justify-center gap-2 transition-colors">
-        {busy ? <><AppLoader className="h-4 w-4" /> Opening secure checkout...</> : <>Continue to secure checkout <ArrowRight className="w-4 h-4" /></>}
+      <button type="button" onClick={() => { void continueWith(interval); }} disabled={busy} className="w-full rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white text-sm font-semibold px-6 py-3 flex items-center justify-center gap-2 transition-colors">
+        Continue with Pro <ArrowRight className="w-4 h-4" />
       </button>
-      <p className="flex items-center gap-1.5 text-[11px] text-slate-400"><ShieldCheck className="w-3.5 h-3.5" /> Payments are handled by Polar. Taxes are calculated at checkout. Cancel anytime.</p>
+      <p className="text-xs text-slate-500">No payment during sign-up. Activate Pro in Billing after setup.</p>
     </div>
   );
 }
@@ -294,6 +281,7 @@ export function AuthFlow({ mode }: { mode: Mode }) {
   const { user, ready } = useAuthUser();
   const [loaded, setLoaded] = useState<{ uid: string; status?: BillingStatus; error?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [selection, setSelection] = useState<{ uid: string; plan: SignupPlan }>();
   const signUp = mode === 'sign-up';
 
   // The step is derived from server-side truth, so a returning user resumes exactly where they left off.
@@ -323,17 +311,17 @@ export function AuthFlow({ mode }: { mode: Mode }) {
   const retry = () => { setLoaded(null); setAttempt((value) => value + 1); };
   const accountSwitchHref = `${signUp ? '/sign-in' : '/sign-up'}?next=${encodeURIComponent(next)}${plan ? `&plan=${plan}` : ''}`;
 
-  const step = useMemo(() => {
-    if (!user) return 0;
-    if (status?.hasAccess) return 3;
-    return 1;
-  }, [user, status]);
+  const selected = selection && selection.uid === user?.uid ? selection.plan : undefined;
+  const step = !user ? 0 : status?.hasAccess || selected ? 2 : 1;
+  const connectDestination = status?.hasAccess ? next
+    : FREE_WORKSPACE_PATHS.includes(next) ? next : '/audit';
+  const activatePlan = !status?.hasAccess && selected !== 'free' ? selected : undefined;
 
   const heading = signUp
     ? step === 0 ? 'Create your AdOptimize account' : step === 1 ? 'Choose your plan' : 'Bring your campaigns to life'
     : 'Sign in to AdOptimize';
   const subtitle = signUp
-    ? step === 0 ? 'Start with five free Google Ads audits per month. No card required. Unlock campaign management with Pro.' : step === 1 ? 'Start with five free audits per month, or put the full agent to work with Pro.' : 'Pro is active. Connect Google Ads to get started.'
+    ? step === 0 ? 'Start with five free Google Ads audits per month. No card required. Unlock campaign management with Pro.' : step === 1 ? 'Start with five free audits per month, or put the full agent to work with Pro.' : 'Connect Google Ads to get started.'
     : 'Welcome back. Pick up where your agent left off.';
 
   return (
@@ -373,8 +361,8 @@ export function AuthFlow({ mode }: { mode: Mode }) {
                 </div>
               )
               : !status ? <p role="status" className="text-sm text-slate-500 flex items-center gap-2"><AppLoader className="h-4 w-4" /> Checking your plan...</p>
-              : step === 3 ? <PostPaymentConnect next={next} />
-              : <PlanStep user={user} status={status} initial={plan} next={next} />}
+              : step === 2 ? <PostPaymentConnect next={connectDestination} hasProAccess={status.hasAccess} activatePlan={activatePlan} />
+              : <PlanStep user={user} initial={plan} onSelect={(choice) => setSelection({ uid: user.uid, plan: choice })} />}
           </div>
         </section>
         <ShowcasePanel />

@@ -48,7 +48,7 @@ export function CheckoutSuccess({ onboarding = false }: { onboarding?: boolean }
   return (
     <main className="min-h-screen bg-[#a9bffc] p-4 flex items-center justify-center font-sans">
       <div className="w-full max-w-lg rounded-[28px] bg-white shadow-2xl p-8 sm:p-10 space-y-6">
-        <Stepper current={phase === 'active' ? 3 : 2} />
+        {onboarding && <Stepper current={phase === 'active' ? 2 : 1} />}
         {!ready ? <p role="status" className="text-sm text-slate-500">Loading...</p>
           : !user ? (
             <div className="space-y-3">

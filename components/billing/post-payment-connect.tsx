@@ -7,14 +7,19 @@ import { AlertCircle, ArrowRight, RefreshCw } from 'lucide-react';
 import { AdOptimizeProvider, useAdOptimize } from '@/context/adoptimize-context';
 import { useGoogleAdsConnection } from '@/hooks/use-google-ads-connection';
 import { GoogleAdsLogo } from '@/components/ui/google-ads-logo';
-import { safeNext } from '@/lib/auth-redirect';
+import { safeNext, type PlanInterval } from '@/lib/auth-redirect';
 import { synchronizeServerSession } from '@/lib/auth-session';
 
-export function PostPaymentConnect({ next = '/dashboard' }: { next?: string }) {
-  return <AdOptimizeProvider><ConnectionStep next={safeNext(next)} /></AdOptimizeProvider>;
+export function PostPaymentConnect({ next = '/dashboard', hasProAccess = true, activatePlan }: {
+  next?: string;
+  hasProAccess?: boolean;
+  activatePlan?: PlanInterval;
+}) {
+  const destination = activatePlan ? `/billing?plan=${activatePlan}` : safeNext(next);
+  return <AdOptimizeProvider allowPaidSync={hasProAccess}><ConnectionStep next={destination} hasProAccess={hasProAccess} /></AdOptimizeProvider>;
 }
 
-function ConnectionStep({ next }: { next: string }) {
+function ConnectionStep({ next, hasProAccess }: { next: string; hasProAccess: boolean }) {
   const router = useRouter();
   const { user, state, authLoading, isInitialLoading, handleConnectAccount } = useAdOptimize();
   const [busy, setBusy] = useState(false);
@@ -52,8 +57,8 @@ function ConnectionStep({ next }: { next: string }) {
           <h2 className="text-lg font-bold text-slate-900">{connected ? 'Your workspace is ready' : 'Connect Google Ads'}</h2>
         </div>
         <p className="text-sm leading-relaxed text-slate-600">
-          {connected ? `${state.account.accountName || 'Your Google Ads account'} is connected. Start exploring your campaigns with your AI marketing agent.`
-            : 'Your Pro plan is ready. Connect your Google Ads account.'}
+          {connected ? `${state.account.accountName || 'Your Google Ads account'} is connected.`
+            : hasProAccess ? 'Your Pro plan is ready. Connect your Google Ads account.' : 'Link a Google Ads account to get your workspace ready.'}
         </p>
       </div>
       {(error || errorMessage) && <p role="alert" className="flex items-start gap-2 text-sm text-rose-700"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />{error || errorMessage}</p>}

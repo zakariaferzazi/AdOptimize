@@ -21,24 +21,24 @@ const stages: Stage[] = [
 
 const LAST = stages.length - 1;
 const DESIGN_W = 600;
-const DESIGN_H = 430;
-
-function useFitScale(designWidth: number, designHeight: number) {
+function useFitScale(designWidth: number) {
   const ref = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState<number | null>(null);
+  const [fit, setFit] = useState<{ scale: number; height: number } | null>(null);
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
     const update = () => {
-      const byHeight = node.clientHeight > 0 ? (node.clientHeight - 70) / designHeight : 1;
-      setScale(Math.max(0.12, Math.min(1.55, node.clientWidth / designWidth, byHeight)));
+      const height = Number(getComputedStyle(node).getPropertyValue('--hero-scene-height'));
+      const byHeight = (node.clientHeight - 68) / height;
+      const scale = Math.max(0.12, Math.min(1.55, node.clientWidth / designWidth, byHeight));
+      setFit((old) => old?.scale === scale && old.height === height ? old : { scale, height });
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [designWidth, designHeight]);
-  return { ref, scale };
+  }, [designWidth]);
+  return { ref, fit };
 }
 
 function BarsIcon() {
@@ -82,7 +82,7 @@ export function Hero() {
   const sphereBy = useTransform(py, (v) => v * 14);
   const sphereCx = useTransform(px, (v) => v * -12);
   const sphereCy = useTransform(py, (v) => v * 10);
-  const { ref: fitRef, scale: fitScale } = useFitScale(DESIGN_W, DESIGN_H);
+  const { ref: fitRef, fit } = useFitScale(DESIGN_W);
 
   useMotionValueEvent(scrollYProgress, 'change', (value) => {
     setStage(Math.min(LAST, Math.max(0, Math.floor(value * stages.length))));
@@ -154,21 +154,21 @@ export function Hero() {
                     {current.post}
                   </Wipe>
                 </p>
-                <Wipe delay={0.24} className="mt-3 max-w-md text-[15px] font-medium leading-7 text-[#4C3A78] sm:mt-6 sm:text-lg">{current.sub}</Wipe>
+                <Wipe delay={0.24} className="mt-3 max-w-md text-base font-medium leading-7 text-[#4C3A78] sm:mt-6 sm:text-xl">{current.sub}</Wipe>
               </motion.div>
             </AnimatePresence>
           </div>
 
-          <div ref={fitRef} className="relative flex min-h-0 flex-col items-center justify-end hero-wide:h-full hero-wide:justify-center">
-            <div className="relative shrink-0" style={{ width: DESIGN_W * (fitScale ?? 1), height: DESIGN_H * (fitScale ?? 1), visibility: fitScale === null ? 'hidden' : undefined }}>
-              <div className="absolute left-0 top-0 origin-top-left" style={{ width: DESIGN_W, height: DESIGN_H, zoom: fitScale ?? 1 }}>
+          <div ref={fitRef} className="relative flex min-h-0 flex-col items-center justify-start [--hero-scene-height:350] hero-wide:h-full hero-wide:justify-center hero-wide:[--hero-scene-height:430]">
+            <div className="relative shrink-0" style={{ width: fit ? DESIGN_W * fit.scale : undefined, height: fit ? fit.height * fit.scale : undefined, visibility: fit ? undefined : 'hidden' }}>
+              <div className="absolute left-0 top-0 origin-top-left" style={{ width: DESIGN_W, height: fit?.height, zoom: fit?.scale }}>
                 <div className="absolute bottom-[-10px] left-1/2 -translate-x-1/2 hero-wide:left-[56%]"><GlassPodium width={640} /></div>
                 <div className="absolute inset-0">
-                  <motion.div className="absolute inset-0 flex items-center justify-center" style={{ x: panelX, y: panelY }}>
+                  <motion.div className="absolute inset-0 flex items-start justify-center pt-5 hero-wide:items-center hero-wide:pt-0" style={{ x: panelX, y: panelY }}>
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.div
                         key={stage}
-                        className="relative -mt-16"
+                        className="relative hero-wide:-mt-16"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1, transition: { duration: 0.4, ease: EASE } }}
                         exit={{ opacity: 0, transition: { duration: 0.25, ease: EASE } }}
@@ -198,7 +198,7 @@ export function Hero() {
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0, transition: { delay: 0.35, duration: 0.5, ease: EASE } }}
                 exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}
-                className="relative z-20 mt-6 inline-flex h-11 shrink-0 items-center gap-2.5 rounded-full border border-white/90 bg-white/75 pl-2 pr-4 text-sm font-semibold text-[#2E1065] shadow-[0_10px_30px_-12px_rgba(76,29,149,0.55)] backdrop-blur-md transition-transform hover:-translate-y-0.5 active:scale-95"
+                className="relative z-20 mt-3 inline-flex h-11 shrink-0 items-center gap-2.5 rounded-full border border-white/90 bg-white/75 pl-2 pr-4 text-sm font-semibold text-[#2E1065] shadow-[0_10px_30px_-12px_rgba(76,29,149,0.55)] backdrop-blur-md transition-transform hover:-translate-y-0.5 active:scale-95 hero-wide:mt-6"
               >
                 <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-[#6D28D9] px-1.5 text-[11px] font-bold text-white">
                   {stage === 4 ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : String(stage + 1).padStart(2, '0')}

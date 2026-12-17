@@ -87,7 +87,7 @@ export function Capabilities() {
     <section id="capabilities" ref={outerRef} aria-labelledby="capabilities-heading" className="relative bg-[radial-gradient(ellipse_at_25%_48%,#ceb8f5_0%,#e8def9_42%,#f7f4fc_82%)] lg:h-[320vh]">
       <div className="overflow-hidden lg:sticky lg:top-0 lg:h-screen">
         <div aria-hidden="true" className="lp-rays-soft pointer-events-none absolute inset-0" />
-        <div className={`${lp.container} relative grid h-full items-center gap-8 py-20 lg:grid-cols-2 lg:gap-[5vw] lg:py-0`}>
+        <div className={`${lp.container} relative grid h-full items-center gap-4 py-20 lg:grid-cols-2 lg:gap-[5vw] lg:py-0`}>
           <div className="contents lg:block">
             <div className="order-1">
               <p className={lp.eyebrowPurple}>02 / Pro · AI Marketing Agent</p>
@@ -95,7 +95,7 @@ export function Capabilities() {
                 <MaskLines inView lines={['What can I', <span key="h" className="text-[#7C3AED]">hand off?</span>]} />
               </h2>
             </div>
-            <div className="relative order-2 mx-auto mt-4 flex h-[clamp(12rem,50vh,32rem)] w-full items-center justify-center" {...handlers}>
+            <div className="relative order-2 mx-auto flex h-[clamp(12rem,80vw,24rem)] w-full items-center justify-center lg:mt-4 lg:h-[clamp(12rem,50vh,32rem)]" {...handlers}>
               <div aria-hidden="true" className="absolute bottom-[8%] left-1/2 h-5 w-[60%] -translate-x-1/2 rounded-[50%] bg-[#4C1D95]/30 blur-lg" />
               <div className="relative h-full w-full max-w-[min(86vw,54vh)]">
                 <StudioCanvas rotateX={rotateX} rotateY={modelY} variant={model} label="Capability model" load={loadHandOff} />
@@ -146,7 +146,7 @@ export function Capabilities() {
                           className="overflow-hidden"
                         >
                           <div className="pb-6 pl-10 pr-12">
-                            <p className="text-[15px] leading-7 text-[#4C3A78]">{item.text}</p>
+                            <p className="text-base leading-7 text-[#4C3A78]">{item.text}</p>
                             <Link href={item.href} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[#6D28D9] underline decoration-[#6D28D9]/30 underline-offset-4 hover:decoration-[#6D28D9]">
                               Explore feature <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                             </Link>

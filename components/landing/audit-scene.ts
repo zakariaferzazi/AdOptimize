@@ -56,7 +56,7 @@ export function mountAuditChart(host: HTMLDivElement) {
   const model = new THREE.Group();
   const bump = ribbing();
   const satin = (color: string, metalness = 0.06) => new THREE.MeshPhysicalMaterial({
-    color, roughness: 0.42, metalness, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.3, bumpMap: bump, bumpScale: 0.5,
+    color, roughness: 0.36, metalness, clearcoat: 0.45, clearcoatRoughness: 0.23, envMapIntensity: 0.34, bumpMap: bump, bumpScale: 0.19,
   });
   const materials = [satin('#8a6ad9'), satin('#4a1fc8'), satin('#f2a51c', 0.4)];
   const plinthMaterial = new THREE.MeshPhysicalMaterial({ color: '#e4d8fb', roughness: 0.32, metalness: 0.05, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 0.7 });
@@ -74,12 +74,10 @@ export function mountAuditChart(host: HTMLDivElement) {
     model.add(column);
     return bar;
   });
-  model.rotation.x = 0.2;
-
   const studio = mountStudio(host, model, (x, y, _variant, heights) => {
     bars.forEach((bar, index) => bar.setHeight((heights[index] ?? 0) / 100));
     model.rotation.set(0.2 + THREE.MathUtils.degToRad(x), THREE.MathUtils.degToRad(y), 0);
-  }, { fov: 11, distance: CANVAS_HEIGHT / 2 / Math.tan(THREE.MathUtils.degToRad(5.5)), shadowExtent: 4.5 });
+  }, { orthographicHeight: CANVAS_HEIGHT, shadowExtent: 4.5 });
   const dispose = studio.dispose;
   studio.dispose = () => {
     bump.dispose();

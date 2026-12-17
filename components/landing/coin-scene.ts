@@ -101,17 +101,16 @@ function createCoin() {
   return coin;
 }
 
-export type StudioOptions = { fov?: number; distance?: number; shadowExtent?: number };
+export type StudioOptions = { fov?: number; distance?: number; shadowExtent?: number; orthographicHeight?: number };
 
 export function mountStudio(
-  host: Pick<HTMLDivElement, 'clientWidth' | 'clientHeight' | 'appendChild'>,
+  host: Pick<HTMLDivElement, 'clientWidth' | 'clientHeight' | 'appendChild' | 'currentCSSZoom'>,
   model: THREE.Group,
   pose: (x: number, y: number, variant: number, extra: number[]) => void,
-  { fov = 32, distance = 4.1, shadowExtent = 1.5 }: StudioOptions = {},
+  { fov = 32, distance = 4.1, shadowExtent = 1.5, orthographicHeight }: StudioOptions = {},
 ) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setClearColor(0, 0);
-  renderer.setPixelRatio(Math.min(3, Math.max(2, window.devicePixelRatio)));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
@@ -121,7 +120,9 @@ export function mountStudio(
   host.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(fov, 1, 0.1, distance * 4);
+  const camera = orthographicHeight
+    ? new THREE.OrthographicCamera(-1, 1, orthographicHeight / 2, -orthographicHeight / 2, 0.1, distance * 4)
+    : new THREE.PerspectiveCamera(fov, 1, 0.1, distance * 4);
   camera.position.set(0, 0, distance);
   const room = new RoomEnvironment();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -158,9 +159,16 @@ export function mountStudio(
     // Layout dimensions exclude ancestor transforms, avoiding double downscaling.
     const { clientWidth: width, clientHeight: height } = host;
     if (!width || !height) return;
-    renderer.setPixelRatio(Math.min(3, Math.max(2, window.devicePixelRatio)));
+    const density = Math.min(3, Math.max(2, window.devicePixelRatio));
+    // Keep supersampling when the hero artwork is enlarged with CSS zoom.
+    renderer.setPixelRatio(density * Math.max(1, host.currentCSSZoom ?? 1));
     renderer.setSize(width, height, false);
-    camera.aspect = width / height;
+    if (camera instanceof THREE.PerspectiveCamera) {
+      camera.aspect = width / height;
+    } else {
+      camera.right = camera.top * width / height;
+      camera.left = -camera.right;
+    }
     camera.updateProjectionMatrix();
   };
   resize();

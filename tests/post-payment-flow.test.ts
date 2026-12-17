@@ -18,12 +18,14 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   navigate: vi.fn(),
   next: '/dashboard',
+  selection: undefined as { uid: string; plan: 'free' | 'monthly' | 'yearly' } | undefined,
 }));
 vi.mock('react', async (importOriginal) => ({
   ...await importOriginal<typeof import('react')>(),
   useState: (initial: unknown) => [
     initial === '' && mocks.formValues.length > 0 ? mocks.formValues.shift()
-      : initial === null && mocks.nullCalls++ === 0 ? { uid: 'user-a', status: mocks.status } : initial,
+      : initial === null && mocks.nullCalls++ === 0 ? { uid: 'user-a', status: mocks.status }
+      : initial === undefined ? mocks.selection : initial,
     mocks.setState,
   ],
   useEffect: (effect: () => (() => void) | undefined) => { mocks.effects.push(effect); },
@@ -39,7 +41,8 @@ vi.mock('firebase/auth', () => ({ sendPasswordResetEmail: vi.fn(), updateProfile
 vi.mock('@/lib/auth-session', () => ({ synchronizeServerSession: mocks.sync }));
 vi.mock('@/lib/billing-client', () => ({ fetchBillingStatus: mocks.fetch, startCheckout: vi.fn(), BillingClientError: class extends Error {} }));
 vi.mock('@/components/billing/post-payment-connect', () => ({
-  PostPaymentConnect: () => React.createElement('div', null, 'Post-payment Google Ads connection'),
+  PostPaymentConnect: ({ next, activatePlan, hasProAccess }: { next?: string; activatePlan?: string; hasProAccess?: boolean }) =>
+    React.createElement('div', { 'data-next': next, 'data-activate-plan': activatePlan, 'data-pro-access': hasProAccess }, 'Google Ads connection'),
 }));
 vi.mock('next/link', () => ({
   default: ({ children, ...props }: React.ComponentProps<'a'>) => React.createElement('a', props, children),
@@ -58,6 +61,7 @@ beforeEach(() => {
   mocks.navigate.mockReset();
   vi.stubGlobal('window', { location: { href: 'https://app.example.test/', assign: mocks.navigate } });
   mocks.next = '/dashboard';
+  mocks.selection = undefined;
   mocks.fetch.mockReset().mockImplementation(async () => mocks.status);
   mocks.sync.mockReset().mockResolvedValue(undefined);
   mocks.setState.mockReset();
@@ -77,36 +81,49 @@ function findElement(node: React.ReactNode, predicate: (element: ClickableElemen
   return predicate(node) ? node : findElement(node.props.children, predicate);
 }
 
-function clickFreePlan() {
+function clickPlan(label: string) {
   const plan = findElement(AuthFlow({ mode: 'sign-up' }), (element) => typeof element.type === 'function' && element.type.name === 'PlanStep');
   if (!plan || typeof plan.type !== 'function') throw new Error('Missing plan step');
   const tree = Reflect.apply(plan.type, null, [plan.props]);
-  const button = findElement(tree, (element) => element.type === 'button' && element.props.children === 'Continue with Free');
-  if (!button?.props.onClick) throw new Error('Missing Free plan action');
+  const button = findElement(tree, (element) => element.type === 'button' && [element.props.children].flat().includes(label));
+  if (!button?.props.onClick) throw new Error('Missing plan action');
   button.props.onClick();
 }
 
-describe('Free audit onboarding', () => {
-  it.each(['/dashboard', '/campaigns', '/chat', '/reports', '/optimizer', '/activity-log', '/audit', '/settings', '/billing'])('synchronizes the session before opening the accessible workspace or locked preview: %s', async (next) => {
+describe('three-step onboarding', () => {
+  it.each([['/chat', '/chat'], ['/settings', '/settings'], ['https://example.invalid', '/audit']])('continues through Connect before opening %s', async (next, destination) => {
     mocks.status = { ...mocks.status!, hasAccess: false, status: 'none' };
     mocks.next = next;
-    clickFreePlan();
+    clickPlan('Continue with Free');
     expect(mocks.sync).toHaveBeenCalledOnce();
     expect(mocks.navigate).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith(`/welcome?next=${encodeURIComponent(next)}`));
+    const selection = { uid: 'user-a', plan: 'free' } as const;
+    await vi.waitFor(() => expect(mocks.setState).toHaveBeenCalledWith(selection));
+    mocks.selection = selection;
+    mocks.nullCalls = 0;
+    const html = renderToStaticMarkup(React.createElement(AuthFlow, { mode: 'sign-up' }));
+    expect(html).toMatch(/aria-current="step"[^>]*>.*?Connect<\/span>/);
+    expect(html).toContain(`data-next="${destination}"`);
+    expect(html).not.toContain('Pro payment');
   });
 
-  it('keeps the Free continuation on-site when the requested destination is invalid', async () => {
+  it('sends an unpaid Pro selection through Connect without starting checkout', async () => {
     mocks.status = { ...mocks.status!, hasAccess: false, status: 'none' };
-    mocks.next = 'https://example.invalid';
-    clickFreePlan();
-    await vi.waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/welcome?next=%2Faudit'));
+    clickPlan('Continue with Pro ');
+    const selection = { uid: 'user-a', plan: 'monthly' } as const;
+    await vi.waitFor(() => expect(mocks.setState).toHaveBeenCalledWith(selection));
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    mocks.selection = selection;
+    mocks.nullCalls = 0;
+    const html = renderToStaticMarkup(React.createElement(AuthFlow, { mode: 'sign-up' }));
+    expect(html).toContain('data-activate-plan="monthly"');
+    expect(html).toContain('data-pro-access="false"');
   });
 
   it('shows an error instead of entering the audit when session synchronization fails', async () => {
     mocks.status = { ...mocks.status!, hasAccess: false, status: 'none' };
     mocks.sync.mockRejectedValueOnce(new Error('Session unavailable'));
-    clickFreePlan();
+    clickPlan('Continue with Free');
     await vi.waitFor(() => expect(mocks.setState).toHaveBeenCalledWith('Session unavailable'));
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
@@ -151,14 +168,14 @@ describe('paid signup connection step', () => {
 
   it('resumes Google Ads connection for a webhook-confirmed Pro user', () => {
     const html = renderToStaticMarkup(React.createElement(AuthFlow, { mode: 'sign-up' }));
-    expect(html).toContain('Post-payment Google Ads connection');
+    expect(html).toContain('Google Ads connection');
     expect(html).toContain('Bring your campaigns to life');
   });
 
-  it('does not request Google Ads connection before payment', () => {
+  it('asks unpaid users to choose a plan before connection', () => {
     mocks.status = { ...mocks.status!, hasAccess: false, status: 'none' };
     const html = renderToStaticMarkup(React.createElement(AuthFlow, { mode: 'sign-up' }));
-    expect(html).not.toContain('Post-payment Google Ads connection');
+    expect(html).not.toContain('Google Ads connection');
     expect(html).toContain('Choose your plan');
     expect(html).toContain('Continue with Free');
     expect(html).not.toContain('Your data, your rules');
@@ -182,7 +199,7 @@ describe('paid signup connection step', () => {
       expect(mocks.sync).toHaveBeenCalledOnce();
     } finally { cleanup?.(); }
     const page = await WelcomePage({ searchParams: Promise.resolve({ plan: 'pro' }) });
-    expect(renderToStaticMarkup(page)).toContain('Post-payment Google Ads connection');
+    expect(renderToStaticMarkup(page)).toContain('Google Ads connection');
   });
 
   it('does not advance to connection if secure-session synchronization fails', async () => {
