@@ -119,10 +119,10 @@ export function Hero() {
     <section id="how-it-works" ref={sectionRef} aria-labelledby="hero-title" className="relative h-[600vh]">
       <div className="sticky top-0 h-[100svh] overflow-hidden" {...handlers}>
         <div aria-hidden="true" className="lp-hero-bg absolute inset-0" />
-        <motion.div aria-hidden="true" className="lp-rays absolute -inset-[12%]" style={{ y: raysY }} />
+        <motion.div aria-hidden="true" className="lp-rays absolute -inset-[12%] opacity-40" style={{ y: raysY }} />
         <motion.div
           aria-hidden="true"
-          className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_72%_60%,rgba(167,139,250,0.5),transparent_70%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_72%_60%,rgba(167,139,250,0.2),transparent_70%)]"
           style={{ opacity: scrollYProgress }}
         />
 

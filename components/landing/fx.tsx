@@ -47,9 +47,9 @@ export function GlassSphere({ size, className = '', style, x, y }: {
         x,
         y,
         background:
-          'radial-gradient(ellipse at 27% 22%, #fff 0%, #fffc 5%, transparent 19%), radial-gradient(ellipse at 74% 79%, #f8efff99, transparent 28%), radial-gradient(circle at 34% 30%, #f5eaff38 22%, #c3ade578 60%, #8764beaa 82%, #f4e7ffad 100%)',
+          'radial-gradient(ellipse at 27% 22%, #fff 0%, #fffc 4%, transparent 11%), radial-gradient(ellipse at 74% 79%, #f8efff99, transparent 18%), radial-gradient(circle at 34% 30%, #f5eaff38 22%, #c3ade578 60%, #8764beaa 82%, #f4e7ffad 100%)',
         boxShadow:
-          'inset 0 0 0 1px #fff8, inset 0 0 8px #fff9, 0 16px 28px -12px #4c1d9577',
+          'inset 0 0 0 1px #fff8, inset -2px -2px 3px #8764be55, 0 8px 12px -7px #4c1d9566',
         ...style,
       }}
     />
@@ -60,13 +60,13 @@ export function GlassPodium({ width, className = '' }: { width: number; classNam
   const h = width * 0.14;
   return (
     <div aria-hidden="true" className={`pointer-events-none relative ${className}`} style={{ width, height: h + 15 }}>
-      <div className="absolute inset-x-[6%] bottom-[-18px] h-10 rounded-[50%] bg-[#5B21B6]/25 blur-2xl" />
+      <div className="absolute inset-x-[6%] bottom-[-18px] h-10 rounded-[50%] bg-[#5B21B6]/20 blur-md" />
       <div
         className="absolute inset-x-0 bottom-0 rounded-[50%]"
         style={{
           height: h,
           background: 'linear-gradient(90deg,#9680c9,#c5afe6 34%,#b396da 70%,#9176c0)',
-          boxShadow: 'inset 0 -1.5px 0 #fffb, inset 0 -5px 9px #f7eaff55, 0 22px 35px -17px #542d8c88',
+          boxShadow: 'inset 0 -1px 0 #fffb, inset 0 -3px 4px #f7eaff55, 0 10px 16px -10px #542d8c66',
         }}
       />
       <div
@@ -76,7 +76,7 @@ export function GlassPodium({ width, className = '' }: { width: number; classNam
           background:
             'radial-gradient(ellipse 55% 55% at 51% 45%, #4323748c 0%, #865cb786 41%, transparent 100%), linear-gradient(105deg,#c6b5e7,#c4ace9 50%,#a386d0)',
           border: '1px solid #fff',
-          boxShadow: 'inset 0 -6px 14px #f6eaff88, inset 0 4px 10px #fff9',
+          boxShadow: 'inset 0 -2px 3px #f6eaff88, inset 0 1px 2px #fff9',
         }}
       />
     </div>

@@ -61,6 +61,9 @@ before entering view, without swapping a smaller placeholder into a larger model
 Hero and pricing text panels use pointer parallax instead of persistent perspective
 tilt to keep lettering sharp. Models start at their final size; billing flips and
 pointer interactions remain available.
+Hero glass uses narrow edge reflections and localized contact shadows instead of
+emissive halos. Its text and icons stay native HTML/SVG, front-facing and free of
+blur filters; the panel dimensions, content and surface palette are unchanged.
 WebGL initialization failures and context loss are logged and display a CSS or SVG
 fallback without blocking the page controls.
 

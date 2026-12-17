@@ -8,13 +8,13 @@ import { Counter, EASE } from './fx';
 export const darkGlass: CSSProperties = {
   background: 'linear-gradient(152deg, rgba(92,62,168,0.97) 0%, rgba(56,28,118,0.98) 42%, rgba(30,12,70,0.99) 100%)',
   boxShadow:
-    'inset 0 1px 0 rgba(255,255,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.14), 0 0 0 6px rgba(196,178,255,0.42), 0 0 0 7.5px rgba(255,255,255,0.55), 0 46px 80px -34px rgba(46,16,101,0.75), 0 22px 40px -22px rgba(91,33,182,0.55)',
+    'inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -1px 0 rgba(30,12,70,0.6), inset 1px 0 0 rgba(255,255,255,0.2), 0 0 0 6px rgba(196,178,255,0.42), 0 0 0 7px rgba(255,255,255,0.55), 0 2px 0 7px rgba(56,28,118,0.18), 0 18px 26px -16px rgba(46,16,101,0.42), 0 5px 8px -4px rgba(30,12,70,0.3)',
 };
 
 const lightGlass: CSSProperties = {
   background: 'linear-gradient(160deg, rgba(255,255,255,0.96) 0%, rgba(246,242,255,0.92) 55%, rgba(232,224,255,0.9) 100%)',
   boxShadow:
-    'inset 0 1px 0 #fff, inset 0 0 0 1px rgba(255,255,255,0.9), 0 0 0 6px rgba(206,190,255,0.5), 0 0 0 7.5px rgba(255,255,255,0.75), 0 46px 80px -34px rgba(76,29,149,0.55)',
+    'inset 0 1px 0 #fff, inset 0 -1px 0 rgba(196,178,255,0.5), inset 0 0 0 1px rgba(255,255,255,0.9), 0 0 0 6px rgba(206,190,255,0.5), 0 0 0 7px rgba(255,255,255,0.75), 0 2px 0 7px rgba(76,29,149,0.12), 0 18px 26px -16px rgba(76,29,149,0.3)',
 };
 
 const tile = 'rounded-2xl border border-white/12 bg-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]';
@@ -70,10 +70,10 @@ export function PromptPanel({ onSend }: { onSend: () => void }) {
           className="group flex h-12 w-[68px] items-center justify-center rounded-2xl text-white transition-transform hover:scale-105 active:scale-95"
           style={{
             background: 'linear-gradient(180deg, #FFD15C 0%, #FBBF24 45%, #F59E0B 100%)',
-            boxShadow: '0 0 0 1px rgba(255,255,255,0.45) inset, 0 0 28px rgba(251,191,36,0.75), 0 10px 22px -8px rgba(245,158,11,0.9)',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.7), inset 0 -2px 0 rgba(245,158,11,0.65), 0 0 0 1px rgba(255,255,255,0.45), 0 4px 8px -3px rgba(245,158,11,0.45)',
           }}
         >
-          <SendHorizontal className="h-5 w-5 -rotate-12 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          <SendHorizontal className="h-5 w-5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -161,7 +161,7 @@ export function WastePanel() {
           })}
         </tbody>
       </table>
-      <p className="mt-2 text-center text-[26px] font-extrabold tracking-tight text-[#FCD34D] drop-shadow-[0_0_14px_rgba(251,191,36,0.6)]">
+      <p className="mt-2 text-center text-[26px] font-extrabold tracking-tight text-[#FCD34D]">
         <span className="sr-only">Wasted spend: </span>
         <Counter value={1036} decimals={2} prefix="$" from={820} duration={1.4} className="tabular-nums" />
       </p>
@@ -181,7 +181,7 @@ export function DraftPanel() {
       <Stagger index={0} className="flex items-center justify-between gap-3 px-1">
         <p className="text-[19px] font-semibold">Campaign draft</p>
         <p className="ml-auto text-[13px] text-white/80">Daily Budget <span className="ml-1 font-semibold text-white">$100.00</span></p>
-        <span className="inline-flex items-center gap-1 rounded-lg bg-[#FBBF24] px-2.5 py-1 text-xs font-bold text-[#3B1A00] shadow-[0_0_16px_rgba(251,191,36,0.55)]">
+        <span className="inline-flex items-center gap-1 rounded-lg bg-[#FBBF24] px-2.5 py-1 text-xs font-bold text-[#3B1A00] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_2px_4px_rgba(30,12,70,0.2)]">
           <Pause className="h-3 w-3" aria-hidden="true" />Paused
         </span>
       </Stagger>
@@ -231,10 +231,9 @@ export function ApprovePanel({ onApprove, onRevise, onCancel }: { onApprove: () 
           type="button"
           onClick={onApprove}
           className="group relative inline-flex h-12 items-center justify-center gap-2 overflow-hidden rounded-xl text-[15px] font-semibold text-white transition-transform hover:scale-[1.03] active:scale-95"
-          style={{ background: 'linear-gradient(180deg,#8B5CF6,#6D28D9)', boxShadow: '0 0 0 3px rgba(167,139,250,0.4), 0 12px 24px -10px rgba(109,40,217,0.9)' }}
+          style={{ background: 'linear-gradient(180deg,#8B5CF6,#6D28D9)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.4), inset 0 -1px 0 rgba(46,16,101,0.3), 0 0 0 3px rgba(167,139,250,0.4), 0 4px 8px -3px rgba(109,40,217,0.4)' }}
         >
           <Check className="h-4 w-4" aria-hidden="true" />Approve
-          <span aria-hidden="true" className="lp-shine absolute inset-y-0 -left-1/2 w-1/3 skew-x-[-20deg] bg-white/30" />
         </button>
         <button type="button" onClick={onRevise} className="h-12 rounded-xl text-[15px] font-medium text-[#2E1065]/75 transition-colors hover:bg-[#6D28D9]/8 hover:text-[#2E1065]">Revise</button>
         <button type="button" onClick={onCancel} className="h-12 rounded-xl text-[15px] font-medium text-[#2E1065]/75 transition-colors hover:bg-[#6D28D9]/8 hover:text-[#2E1065]">Cancel</button>
@@ -253,15 +252,15 @@ export function DonePanel() {
         {outcomes.map((label, index) => (
           <motion.li
             key={label}
-            initial={{ opacity: 0, x: 24, filter: 'blur(4px)' }}
-            animate={{ opacity: 1, x: 0, filter: 'blur(0px)' }}
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.25 + index * 0.08, duration: 0.6, ease: EASE }}
             className={`${tile} relative flex items-center justify-between px-4 py-2.5 text-[14px] text-white/95`}
           >
-              <span aria-hidden="true" className="absolute -left-[25px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
+              <span aria-hidden="true" className="absolute -left-[25px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-white shadow-[0_1px_2px_rgba(30,12,70,0.25)]" />
               {label}
               <motion.span
-                className="flex h-6 w-6 items-center justify-center rounded-full bg-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.6)]"
+                className="flex h-6 w-6 items-center justify-center rounded-full bg-[#22C55E] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_2px_3px_rgba(30,12,70,0.2)]"
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 transition={{ delay: 0.55 + index * 0.16, type: 'spring', stiffness: 500, damping: 18 }}
