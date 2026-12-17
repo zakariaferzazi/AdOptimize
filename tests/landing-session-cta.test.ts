@@ -37,20 +37,21 @@ describe('homepage session CTAs', () => {
     mocks.setState.mockReset();
   });
 
-  it('shows account creation while signed out', () => {
+  it('starts Pro signup with monthly billing preselected while signed out', () => {
     const primary = renderToStaticMarkup(React.createElement(LandingPrimaryCta));
     const account = renderToStaticMarkup(React.createElement(LandingAccountLink));
-    expect(primary).toContain('Get free audit');
-    expect(primary).toContain('/sign-up?next=/audit');
+    expect(primary).toContain('Start Now');
+    expect(primary).toContain('/sign-up?plan=monthly&amp;next=/dashboard');
+    expect(primary).not.toContain('Get free audit');
     expect(account).toContain('Sign in');
   });
 
-  it('links directly to the accessible audit workspace while signed in', () => {
+  it('opens billing rather than the audit when session context is unavailable', () => {
     signedIn = true;
     const primary = renderToStaticMarkup(React.createElement(LandingPrimaryCta));
     const account = renderToStaticMarkup(React.createElement(LandingAccountLink));
-    expect(primary).toContain('Open audit workspace');
-    expect(primary).toContain('/audit');
+    expect(primary).toContain('Manage plan');
+    expect(primary).toContain('/billing?plan=monthly');
     expect(primary).not.toContain('/sign-up');
     expect(account).toBe('');
   });
@@ -61,7 +62,7 @@ describe('homepage session CTAs', () => {
     const html = homepageCta();
     expect(html).toContain(hasAccess ? 'Go to Dashboard' : 'Upgrade to Pro');
     expect(html).toContain(hasAccess ? 'href="/dashboard"' : 'href="/pricing"');
-    expect(html).not.toContain('Open audit workspace');
+    expect(html).not.toContain('Start Now');
     expect(html).not.toContain('/sign-up');
   });
 

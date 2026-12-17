@@ -61,6 +61,8 @@ before entering view, without swapping a smaller placeholder into a larger model
 Hero and pricing text panels use pointer parallax instead of persistent perspective
 tilt to keep lettering sharp. Models start at their final size; billing flips and
 pointer interactions remain available.
+The hero panel, podium and floating props follow the cursor with small,
+spring-smoothed offsets, reset on pointer leave/cancel, and stay still with reduced motion.
 Hero glass uses narrow edge reflections and localized contact shadows instead of
 emissive halos. Its text and icons stay native HTML/SVG, front-facing and free of
 blur filters; the panel dimensions, content and surface palette are unchanged.
@@ -572,8 +574,12 @@ Missing D1/configuration fails explicitly; `AI_STORE=memory` and
 | `/billing` | Manage an existing subscription (status, portal, invoices) inside the app. |
 | `/billing/success` | Return page after checkout. It polls the verified server state; returning from checkout never grants access by itself. |
 
-Homepage and pricing CTAs send new visitors to `/sign-up` and send signed-in users
-straight to a server-created checkout. Visitors can continue with the free plan.
+The homepage's primary **Start Now** CTAs send new visitors to
+`/sign-up?plan=monthly&next=/dashboard`, with Pro Monthly preselected.
+Existing subscribers open the dashboard; signed-in Free users see an upgrade link.
+Free-plan cards and audit-specific CTAs still open the audit flow.
+Pricing's Pro buttons send new visitors to signup with the selected billing interval
+and signed-in users to a server-created checkout. Visitors can continue with the free plan.
 Paid pages redirect unauthenticated or unpaid users to `/sign-up?next=<page>`.
 
 Email sign-up requires at least eight characters and a number or symbol, plus

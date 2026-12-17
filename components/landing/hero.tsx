@@ -75,14 +75,16 @@ export function Hero() {
   const progress = useSpring(scrollYProgress, { stiffness: 140, damping: 26, restDelta: 0.0005 });
   const raysY = useTransform(scrollYProgress, [0, 1], ['0%', '-10%']);
   const { x: px, y: py, handlers } = usePointerTilt(70, 18);
-  const panelX = useTransform(px, (v) => Math.round(v * 10));
-  const panelY = useTransform(py, (v) => Math.round(v * 7));
-  const sphereAx = useTransform(px, (v) => v * -26);
-  const sphereAy = useTransform(py, (v) => v * -18);
-  const sphereBx = useTransform(px, (v) => v * 18);
-  const sphereBy = useTransform(py, (v) => v * 14);
-  const sphereCx = useTransform(px, (v) => v * -12);
-  const sphereCy = useTransform(py, (v) => v * 10);
+  const panelX = useTransform(px, (v) => reduced ? 0 : v * 18);
+  const panelY = useTransform(py, (v) => reduced ? 0 : v * 7);
+  const podiumX = useTransform(px, (v) => reduced ? 0 : v * 6);
+  const podiumY = useTransform(py, (v) => reduced ? 0 : v * 3);
+  const sphereAx = useTransform(px, (v) => reduced ? 0 : v * -26);
+  const sphereAy = useTransform(py, (v) => reduced ? 0 : v * -18);
+  const sphereBx = useTransform(px, (v) => reduced ? 0 : v * 18);
+  const sphereBy = useTransform(py, (v) => reduced ? 0 : v * 14);
+  const sphereCx = useTransform(px, (v) => reduced ? 0 : v * -12);
+  const sphereCy = useTransform(py, (v) => reduced ? 0 : v * 10);
   const { ref: fitRef, fit } = useFitScale();
 
   useMotionValueEvent(scrollYProgress, 'change', (value) => {
@@ -118,7 +120,7 @@ export function Hero() {
 
   return (
     <section id="how-it-works" ref={sectionRef} aria-labelledby="hero-title" className="relative h-[600vh]">
-      <div className="sticky top-0 h-[100svh] overflow-hidden" {...handlers}>
+      <div className="sticky top-0 h-[100svh] overflow-hidden" {...handlers} onPointerCancel={handlers.onPointerLeave}>
         <div aria-hidden="true" className="lp-hero-bg absolute inset-0" />
         <motion.div aria-hidden="true" className="lp-rays absolute -inset-[12%] opacity-40" style={{ y: raysY }} />
         <motion.div
@@ -163,7 +165,9 @@ export function Hero() {
           <div ref={fitRef} className="relative flex min-h-0 flex-col items-center justify-start [--hero-scene-height:350] [--hero-scene-width:600] hero-wide:h-full hero-wide:justify-center hero-wide:[--hero-scene-height:430] hero-wide:[--hero-scene-width:700]">
             <div className="relative shrink-0" style={{ width: fit ? fit.width * fit.scale : undefined, height: fit ? fit.height * fit.scale : undefined, visibility: fit ? undefined : 'hidden' }}>
               <div className="absolute left-0 top-0 origin-top-left" style={{ width: fit?.width, height: fit?.height, zoom: fit?.scale }}>
-                <div className="absolute bottom-[-10px] left-1/2 -translate-x-1/2"><GlassPodium width={640} /></div>
+                <div className="absolute bottom-[-10px] left-1/2 -translate-x-1/2">
+                  <motion.div style={{ x: podiumX, y: podiumY }}><GlassPodium width={640} /></motion.div>
+                </div>
                 <div className="absolute inset-0">
                   <motion.div className="absolute inset-0 flex items-start justify-center pt-5 hero-wide:items-center hero-wide:pt-0" style={{ x: panelX, y: panelY }}>
                     <AnimatePresence mode="wait" initial={false}>
@@ -213,7 +217,7 @@ export function Hero() {
 
         <div className="absolute bottom-14 left-[clamp(1rem,6vw,8rem)] z-20 hero-wide:bottom-12">
           <LandingPrimaryCta className={lp.pillPrimary} />
-          <p className="mt-2.5 text-xs font-medium text-[#4C3A78]/80 sm:text-sm">5 free audits a month. No card required.</p>
+          <p className="mt-2.5 text-xs font-medium text-[#4C3A78]/80 sm:text-sm">Pro Monthly: $29/month. Activate after setup.</p>
         </div>
 
         <nav aria-label="Story steps" className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 text-[11px] font-bold tabular-nums text-[#2E1065]/70 hero-wide:bottom-14">

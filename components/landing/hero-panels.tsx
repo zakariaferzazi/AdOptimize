@@ -2,7 +2,8 @@
 
 import { motion } from 'motion/react';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { BarChart3, Check, Flag, MessageSquareMore, Paperclip, Pause, Plus, SendHorizontal, SlidersHorizontal, Sparkle } from 'lucide-react';
+import { BarChart3, Check, Flag, MessageSquareMore, Paperclip, Pause, Plus, SendHorizontal, SlidersHorizontal } from 'lucide-react';
+import { ClaudeIcon } from '@/components/ui/ai-model-icons';
 import { Counter, EASE } from './fx';
 
 export const darkGlass: CSSProperties = {
@@ -85,7 +86,7 @@ const performance = [38, 56, 46, 72, 60, 88, 76];
 export function FindingsPanel() {
   return (
     <div className="w-[560px] rounded-[30px] p-5 text-white" style={darkGlass}>
-      <Stagger index={0} className="flex items-center gap-2 px-1 text-[19px] font-semibold"><Sparkle className="h-4 w-4 text-[#E9DDFF]" aria-hidden="true" />Here&apos;s what I found</Stagger>
+      <Stagger index={0} className="flex items-center gap-2 px-1 text-[19px] font-semibold"><ClaudeIcon className="h-5 w-5 shrink-0" />Here&apos;s what I found</Stagger>
       <Stagger index={1} className={`${tile} mt-3 px-4 py-3 text-[15px] text-white/90`}>3 keywords are spending but not converting.</Stagger>
       <div className="mt-3 grid grid-cols-2 gap-3">
         <Stagger index={2} className={`${tile} p-4`}>

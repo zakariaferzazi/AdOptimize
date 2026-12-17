@@ -61,16 +61,16 @@ export function LandingSessionProvider({ children }: { children: React.ReactNode
   );
 }
 
-export function LandingPrimaryCta({ className = '', label = 'Get free audit' }: { className?: string; label?: string }) {
+export function LandingPrimaryCta({ className = '', label = 'Start Now' }: { className?: string; label?: string }) {
   const { user, ready } = useAuthUser();
   const signedIn = ready && Boolean(user);
   const session = useContext(LandingSessionContext);
-  const href = !signedIn ? '/sign-up?next=/audit'
-    : !session ? '/audit'
+  const href = !signedIn ? '/sign-up?plan=monthly&next=/dashboard'
+    : !session ? '/billing?plan=monthly'
     : session.hasAccess ? '/dashboard'
     : session.hasAccess === false ? '/pricing'
     : '/billing';
-  const text = !signedIn ? label : !session ? 'Open audit workspace'
+  const text = !signedIn ? label : !session ? 'Manage plan'
     : session.hasAccess ? 'Go to Dashboard'
     : session.hasAccess === false ? 'Upgrade to Pro'
     : session.error ? 'Manage plan' : 'Checking plan...';

@@ -11,7 +11,7 @@ import { FREE_PLAN_SUMMARY } from '@/lib/plans';
 import { EASE, MaskLines, Reveal, usePointerTilt } from './fx';
 import { PricingCoin } from './pricing-coin';
 import { lp } from './landing-style';
-import { LandingPrimaryCta } from './session-cta';
+import { LandingAuditCta } from './session-cta';
 
 const planButton = 'mt-8 inline-flex h-14 w-full items-center justify-center rounded-full px-6 py-3 text-base font-semibold transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none disabled:opacity-60';
 
@@ -102,7 +102,7 @@ export function PricingSection() {
                 <p className="mt-3 text-sm leading-6 text-[#1F2937]">{FREE_PLAN_SUMMARY}</p>
                 <p className="mt-3 text-sm leading-6 text-[#6B7280]">Read-only findings and CSV export. Connect your Google Ads account in Settings.</p>
               </div>
-              <LandingPrimaryCta className={`${lp.pillPrimary} mt-8 w-full`} />
+              <LandingAuditCta className={`${lp.pillPrimary} mt-8 w-full`} />
             </motion.article>
           </Reveal>
 
