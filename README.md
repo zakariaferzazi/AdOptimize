@@ -64,6 +64,9 @@ pointer interactions remain available.
 Hero glass uses narrow edge reflections and localized contact shadows instead of
 emissive halos. Its text and icons stay native HTML/SVG, front-facing and free of
 blur filters; the panel dimensions, content and surface palette are unchanged.
+Desktop hero artwork includes framing space for its podium and floating props.
+Capability models share an orthographic frame with a surrounding in-scene orbit,
+so the ring and each model remain aligned during pointer and selection motion.
 WebGL initialization failures and context loss are logged and display a CSS or SVG
 fallback without blocking the page controls.
 

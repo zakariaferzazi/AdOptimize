@@ -91,15 +91,15 @@ export function Capabilities() {
           <div className="contents lg:block">
             <div className="order-1">
               <p className={lp.eyebrowPurple}>02 / Pro · AI Marketing Agent</p>
-              <h2 id="capabilities-heading" className={`${lp.display} mt-5 text-[clamp(2.8rem,7vw,6.6rem)] text-[#2E1065]`}>
+              <h2 id="capabilities-heading" className={`${lp.display} mt-5 text-[clamp(2.8rem,7vw,6.6rem)] text-[#2E1065] lg:text-[clamp(2.8rem,5vw,5rem)]`}>
                 <MaskLines inView lines={['What can I', <span key="h" className="text-[#7C3AED]">hand off?</span>]} />
               </h2>
             </div>
-            <div className="relative order-2 mx-auto flex h-[clamp(12rem,80vw,24rem)] w-full items-center justify-center lg:mt-4 lg:h-[clamp(12rem,50vh,32rem)]" {...handlers}>
+            <div className="relative order-2 mx-auto flex h-[clamp(12rem,80vw,24rem)] w-full items-center justify-center lg:mt-4 lg:h-[clamp(12rem,42vh,25rem)]" {...handlers}>
               <div aria-hidden="true" className="absolute bottom-[8%] left-1/2 h-5 w-[60%] -translate-x-1/2 rounded-[50%] bg-[#4C1D95]/30 blur-lg" />
-              <div className="relative h-full w-full max-w-[min(86vw,54vh)]">
+              <div className="relative aspect-[5/4] w-full max-w-[52vh]">
                 <StudioCanvas rotateX={rotateX} rotateY={modelY} variant={model} label="Capability model" load={loadHandOff} />
-                <motion.div className="invisible absolute inset-[13%] peer-data-[studio=fallback]:visible [perspective:1000px]" style={{ rotateX, rotateY }}>
+                <motion.div className="invisible absolute inset-[22%] peer-data-[studio=fallback]:visible [perspective:1000px]" style={{ rotateX, rotateY }}>
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.div
                       key={active}
@@ -112,8 +112,10 @@ export function Capabilities() {
                     </motion.div>
                   </AnimatePresence>
                 </motion.div>
+                <div className="invisible absolute inset-0 peer-data-[studio=fallback]:visible">
+                  <OrbitRing className="inset-x-[7%] inset-y-[10%] -rotate-[8deg]" />
+                </div>
               </div>
-              <OrbitRing className="left-[8%] top-[30%] h-[48%] w-[84%] -rotate-[9deg]" />
             </div>
           </div>
 

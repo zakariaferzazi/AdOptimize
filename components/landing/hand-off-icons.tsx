@@ -96,7 +96,7 @@ export function MegaphoneIcon() {
 
 export function ShieldIcon() {
   const id = useId();
-  const shield = 'M120 22 C 150 40 180 44 204 44 C 204 132 176 184 120 218 C 64 184 36 132 36 44 C 60 44 90 40 120 22 Z';
+  const shield = 'M120 22 C150 40 180 44 196 44 Q204 44 204 54 C202 132 176 182 136 208 Q120 222 104 208 C64 182 38 132 36 54 Q36 44 44 44 C60 44 90 40 120 22 Z';
   return (
     <svg viewBox="0 0 240 240" className="h-full w-full overflow-visible" aria-hidden="true">
       <Defs id={id} />

@@ -20,24 +20,25 @@ const stages: Stage[] = [
 ];
 
 const LAST = stages.length - 1;
-const DESIGN_W = 600;
-function useFitScale(designWidth: number) {
+function useFitScale() {
   const ref = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<{ scale: number; height: number } | null>(null);
+  const [fit, setFit] = useState<{ scale: number; height: number; width: number } | null>(null);
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
     const update = () => {
-      const height = Number(getComputedStyle(node).getPropertyValue('--hero-scene-height'));
+      const style = getComputedStyle(node);
+      const height = Number(style.getPropertyValue('--hero-scene-height'));
+      const width = Number(style.getPropertyValue('--hero-scene-width'));
       const byHeight = (node.clientHeight - 68) / height;
-      const scale = Math.max(0.12, Math.min(1.55, node.clientWidth / designWidth, byHeight));
-      setFit((old) => old?.scale === scale && old.height === height ? old : { scale, height });
+      const scale = Math.max(0.12, Math.min(1.25, node.clientWidth / width, byHeight));
+      setFit((old) => old?.scale === scale && old.height === height && old.width === width ? old : { scale, height, width });
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [designWidth]);
+  }, []);
   return { ref, fit };
 }
 
@@ -82,7 +83,7 @@ export function Hero() {
   const sphereBy = useTransform(py, (v) => v * 14);
   const sphereCx = useTransform(px, (v) => v * -12);
   const sphereCy = useTransform(py, (v) => v * 10);
-  const { ref: fitRef, fit } = useFitScale(DESIGN_W);
+  const { ref: fitRef, fit } = useFitScale();
 
   useMotionValueEvent(scrollYProgress, 'change', (value) => {
     setStage(Math.min(LAST, Math.max(0, Math.floor(value * stages.length))));
@@ -136,7 +137,7 @@ export function Hero() {
           </ol>
         </div>
 
-        <div className={`${lp.container} relative grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-2 pb-40 pt-20 sm:pt-24 hero-wide:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] hero-wide:grid-rows-1 hero-wide:items-center hero-wide:gap-6 hero-wide:pr-0 hero-wide:pb-24 hero-wide:pt-20`}>
+        <div className={`${lp.container} relative grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-2 pb-40 pt-20 sm:pt-24 hero-wide:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] hero-wide:grid-rows-1 hero-wide:items-center hero-wide:gap-6 hero-wide:pb-24 hero-wide:pt-20`}>
           <div className="relative z-10 flex flex-col hero-wide:-mt-10" aria-hidden="true">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={stage} className="flex flex-col">
@@ -159,10 +160,10 @@ export function Hero() {
             </AnimatePresence>
           </div>
 
-          <div ref={fitRef} className="relative flex min-h-0 flex-col items-center justify-start [--hero-scene-height:350] hero-wide:h-full hero-wide:justify-center hero-wide:[--hero-scene-height:430]">
-            <div className="relative shrink-0" style={{ width: fit ? DESIGN_W * fit.scale : undefined, height: fit ? fit.height * fit.scale : undefined, visibility: fit ? undefined : 'hidden' }}>
-              <div className="absolute left-0 top-0 origin-top-left" style={{ width: DESIGN_W, height: fit?.height, zoom: fit?.scale }}>
-                <div className="absolute bottom-[-10px] left-1/2 -translate-x-1/2 hero-wide:left-[56%]"><GlassPodium width={640} /></div>
+          <div ref={fitRef} className="relative flex min-h-0 flex-col items-center justify-start [--hero-scene-height:350] [--hero-scene-width:600] hero-wide:h-full hero-wide:justify-center hero-wide:[--hero-scene-height:430] hero-wide:[--hero-scene-width:700]">
+            <div className="relative shrink-0" style={{ width: fit ? fit.width * fit.scale : undefined, height: fit ? fit.height * fit.scale : undefined, visibility: fit ? undefined : 'hidden' }}>
+              <div className="absolute left-0 top-0 origin-top-left" style={{ width: fit?.width, height: fit?.height, zoom: fit?.scale }}>
+                <div className="absolute bottom-[-10px] left-1/2 -translate-x-1/2"><GlassPodium width={640} /></div>
                 <div className="absolute inset-0">
                   <motion.div className="absolute inset-0 flex items-start justify-center pt-5 hero-wide:items-center hero-wide:pt-0" style={{ x: panelX, y: panelY }}>
                     <AnimatePresence mode="wait" initial={false}>
@@ -185,8 +186,8 @@ export function Hero() {
                   </motion.div>
                 </div>
                 <GlassSphere size={44} className="lp-float left-[44%] top-[-6%]" x={sphereAx} y={sphereAy} />
-                <GlassSphere size={92} className="lp-float-b right-[-4%] top-[-8%]" x={sphereBx} y={sphereBy} />
-                <GlassSphere size={66} className="lp-float-c left-[-5%] top-[44%] z-10" x={sphereCx} y={sphereCy} />
+                <GlassSphere size={92} className="lp-float-b right-[3%] top-[-8%]" x={sphereBx} y={sphereBy} />
+                <GlassSphere size={66} className="lp-float-c left-[2%] top-[44%] z-10" x={sphereCx} y={sphereCy} />
               </div>
             </div>
 
