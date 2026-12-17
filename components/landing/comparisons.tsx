@@ -33,10 +33,18 @@ export function Comparisons() {
                 <p className="mt-2 text-sm text-purple-100">Or $99/year — $8.25/month equivalent, paid yearly.</p>
                 <ul className="mt-6 space-y-3 text-sm leading-6">
                   {[
-                    'Create Search and App campaigns from your brief',
-                    'Manage budgets, bidding, keywords and targeting',
-                    'Execute approved changes directly in Google Ads',
-                    'Use audits, reports and execution history',
+                    'Build campaigns, ad groups and ad copy from your brief',
+                    'Investigate cost spikes, wasted spend and growth opportunities',
+                    'Adjust budgets, bidding strategies, CPA and ROAS targets',
+                    'Find search-term opportunities; manage keywords, negatives and bids',
+                    'Refine location targeting, exclusions and network settings',
+                    'Pause, resume and organize campaigns and ad groups',
+                    'Manage campaign dates, tracking URLs and conversion goals',
+                    'Review account health, keyword quality and conversion setup',
+                    'Compare performance across periods, devices and networks',
+                    'Use performance dashboards, detailed reports and CSV exports',
+                    'Review proposed changes before execution in Google Ads',
+                    'Trace proposals, approvals and execution results in activity history',
                   ].map((feature) => (
                     <li key={feature} className="flex items-start gap-2">
                       <Check className="mt-1 h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
