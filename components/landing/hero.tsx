@@ -217,7 +217,6 @@ export function Hero() {
 
         <div className="absolute bottom-14 left-[clamp(1rem,6vw,8rem)] z-20 hero-wide:bottom-12">
           <LandingPrimaryCta className={lp.pillPrimary} />
-          <p className="mt-2.5 text-xs font-medium text-[#4C3A78]/80 sm:text-sm">Pro Monthly: $29/month. Activate after setup.</p>
         </div>
 
         <nav aria-label="Story steps" className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 text-[11px] font-bold tabular-nums text-[#2E1065]/70 hero-wide:bottom-14">

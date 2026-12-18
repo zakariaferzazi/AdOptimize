@@ -100,7 +100,6 @@ export function PricingSection() {
               <div className="mt-6 border-t border-[#2E1065]/10 pt-6">
                 <p className="text-sm font-bold">AI Ads Audit only</p>
                 <p className="mt-3 text-sm leading-6 text-[#1F2937]">{FREE_PLAN_SUMMARY}</p>
-                <p className="mt-3 text-sm leading-6 text-[#6B7280]">Read-only findings and CSV export. Connect your Google Ads account in Settings.</p>
               </div>
               <LandingAuditCta className={`${lp.pillPrimary} mt-8 w-full`} />
             </motion.article>
