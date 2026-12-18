@@ -100,7 +100,8 @@ describe('multi-turn campaign creation', () => {
     const turn1 = await chat('I want to launch a search campaign for our winter boots, around 30 a day');
     expect(turn1.status).toBe(200);
     expect(turn1.body.openRouterRequestCount).toBe(1);
-    expect(fake.requests).toHaveLength(0);
+    // Only the cached account-info lookup that supplies the account time zone; no data reads.
+    expect(fake.requests.filter((request) => request.kind !== 'query' || request.from !== 'customer')).toHaveLength(0);
     const conversationId = turn1.body.conversationId;
 
     // Turn 2: the name plus a currency that does not match the account.

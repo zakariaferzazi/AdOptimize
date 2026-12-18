@@ -13,6 +13,7 @@ export interface PromptContext {
   customerId: string;
   currency: string;
   today: string;
+  timeZone?: string;
   state?: AgentState;
 }
 
@@ -27,7 +28,8 @@ export function buildSystemPrompt(context: PromptContext): string {
   return `You are AdOptimize's Google Ads marketing specialist: an experienced performance marketer working directly in the user's connected account. Talk like a sharp, honest colleague.
 
 ACCOUNT
-- ${context.accountName} (customer ${formatCustomerId(context.customerId)}), billed in ${context.currency}. Today is ${context.today}.
+- ${context.accountName} (customer ${formatCustomerId(context.customerId)}), billed in ${context.currency}. Today is ${context.today} in the account time zone (${context.timeZone || 'UTC'}). Never call this date tomorrow or treat it as a future date.
+- For today's spend or delivery, use dateRange TODAY (today's data may still be incomplete). LAST_7_DAYS, LAST_14_DAYS, LAST_30_DAYS and LAST_90_DAYS are complete days ending yesterday and exclude today. Do not say there was no spend today unless TODAY data shows none.
 
 CONVERSATION MEMORY (persisted from earlier turns; authoritative)
 ${memory || 'No tasks yet.'}

@@ -5,7 +5,8 @@ import {
   type ChatCompletionMessage,
   type OpenRouterResponse,
 } from '@/lib/openrouter-service';
-import { newRequestStats, type GoogleAdsContext } from '@/lib/google-ads/gaql';
+import { accountToday, newRequestStats, type GoogleAdsContext } from '@/lib/google-ads/gaql';
+import { getAccountInfo } from '@/lib/google-ads/reporting';
 import { stableSerialize } from './proposals';
 import { computeBudget, CONTEXT_FULL_MESSAGE, estimateTokens, type BudgetBreakdown } from './context-budget';
 import { buildSystemPrompt } from './prompts';
@@ -139,12 +140,22 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRunResult
     saveProposal: options.saveProposal,
   };
 
-  const today = (options.now || new Date()).toISOString().slice(0, 10);
+  const now = options.now || new Date();
+  if (!options.ads.timeZone) {
+    try {
+      await getAccountInfo(options.ads);
+    } catch (error) {
+      console.warn('[Agent] Could not load the Google Ads account time zone; using UTC.', error);
+    }
+  }
+  const timeZone = options.ads.timeZone || 'UTC';
+  const today = accountToday(timeZone, now).toISOString().slice(0, 10);
   const systemPrompt = buildSystemPrompt({
     accountName: options.ads.accountName,
     customerId: options.ads.customerId,
     currency: options.ads.currency,
     today,
+    timeZone,
     state,
   });
 

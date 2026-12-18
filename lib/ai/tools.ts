@@ -87,7 +87,7 @@ export interface ToolOutcome {
 // ---------------------------------------------------------------------------
 
 const dateProps: Record<string, JsonSchemaProperty> = {
-  dateRange: { type: 'string', enum: [...DATE_PRESETS], description: 'Reporting period. Defaults to LAST_30_DAYS.' },
+  dateRange: { type: 'string', enum: [...DATE_PRESETS], description: 'Reporting period in the account time zone. Defaults to LAST_30_DAYS. TODAY includes today; LAST_N_DAYS presets end yesterday and exclude today.' },
   startDate: { type: 'string', description: 'YYYY-MM-DD. With endDate, overrides dateRange.' },
   endDate: { type: 'string', description: 'YYYY-MM-DD.' },
 };

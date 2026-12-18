@@ -48,11 +48,33 @@ afterEach(() => {
 describe('agent loop', () => {
   it('answers a general question with one model call and no Google Ads requests', async () => {
     scripted.script(textResponse('ROAS is conversion value divided by cost.'));
-    const result = await runAgent(options({ history: [{ role: 'user', content: 'What does ROAS mean?' }] }));
+    const result = await runAgent(options({
+      history: [{ role: 'user', content: 'What does ROAS mean?' }],
+      ads: { ...options().ads, timeZone: 'America/New_York' },
+    }));
     expect(result.reply).toMatch(/conversion value/);
     expect(result.usage).toMatchObject({ modelCalls: 1, toolCalls: 0, googleAdsRequests: 0 });
     expect(result.stopReason).toBe('answered');
     expect(fake.requests).toHaveLength(0);
+  });
+
+  it('dates the prompt and TODAY reads in the account time zone, not UTC', async () => {
+    scripted.script(toolResponse([{ name: 'get_performance', args: { dateRange: 'TODAY' } }]), textResponse('Today so far.'));
+    const ads = { ...options().ads, timeZone: 'Asia/Tokyo' };
+    await runAgent(options({ ads, now: new Date('2026-12-17T23:30:00Z') }));
+    const prompt = scripted.systemPrompt(0);
+    expect(prompt).toContain('Today is 2026-12-18 in the account time zone (Asia/Tokyo)');
+    expect(prompt).toMatch(/Never call this date tomorrow/);
+    expect(prompt).toMatch(/use dateRange TODAY/);
+    expect(prompt).toMatch(/exclude today/);
+  });
+
+  it('loads the account time zone before building the prompt when it is unknown', async () => {
+    scripted.script(textResponse('Hello.'));
+    const ads = options().ads;
+    await runAgent(options({ ads, now: new Date('2026-12-18T03:00:00Z') }));
+    expect(ads.timeZone).toBe('America/New_York');
+    expect(scripted.systemPrompt(0)).toContain('Today is 2026-12-17 in the account time zone (America/New_York)');
   });
 
   it('executes requested tools and feeds structured results back as tool messages', async () => {
@@ -117,7 +139,7 @@ describe('agent loop', () => {
 
   it('returns malformed tool arguments to the model as a correctable error', async () => {
     scripted.script(toolResponse([{ name: 'list_campaigns', args: {}, rawArguments: '{"status": ' }]), textResponse('Retrying differently.'));
-    const result = await runAgent(options());
+    const result = await runAgent(options({ ads: { ...options().ads, timeZone: 'America/New_York' } }));
     expect(result.toolCalls[0].result).toMatchObject({ error: { code: 'invalid_argument' } });
     expect(fake.requests).toHaveLength(0);
   });
