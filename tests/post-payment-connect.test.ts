@@ -41,10 +41,10 @@ it('starts linking directly from the final-step button, without another connect 
   expect(mocks.connect).toHaveBeenCalledOnce();
 });
 
-it('opens Billing with the selected interval after unpaid Pro setup', async () => {
+it('opens the requested workspace after free setup', async () => {
   mocks.clicks.length = 0;
-  const html = renderToStaticMarkup(React.createElement(PostPaymentConnect, { activatePlan: 'yearly', hasProAccess: false }));
+  const html = renderToStaticMarkup(React.createElement(PostPaymentConnect, { next: '/audit', hasProAccess: false }));
   expect(html).not.toContain('Your Pro plan is ready');
   mocks.clicks[1]();
-  await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/billing?plan=yearly'));
+  await vi.waitFor(() => expect(mocks.replace).toHaveBeenCalledWith('/audit'));
 });

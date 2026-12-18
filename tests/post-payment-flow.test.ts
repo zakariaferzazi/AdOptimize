@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthFlow, describeAuthError } from '@/components/auth/auth-flow';
 import { CheckoutSuccess } from '@/components/billing/checkout-success';
+import type { User } from 'firebase/auth';
 import type { BillingStatus } from '@/lib/billing-client';
 import WelcomePage from '@/app/welcome/page';
 
@@ -11,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   effects: [] as Array<() => (() => void) | undefined>,
   fetch: vi.fn(),
   sync: vi.fn(),
+  checkout: vi.fn(),
   setState: vi.fn(),
   nullCalls: 0,
   user: { uid: 'user-a' } as { uid: string } | null,
@@ -18,7 +20,8 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   navigate: vi.fn(),
   next: '/dashboard',
-  selection: undefined as { uid: string; plan: 'free' | 'monthly' | 'yearly' } | undefined,
+  interval: 'monthly' as 'monthly' | 'yearly',
+  selection: undefined as { uid: string; plan: 'free' } | undefined,
 }));
 vi.mock('react', async (importOriginal) => ({
   ...await importOriginal<typeof import('react')>(),
@@ -33,16 +36,16 @@ vi.mock('react', async (importOriginal) => ({
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mocks.replace }),
-  useSearchParams: () => new URLSearchParams({ next: mocks.next }),
+  useSearchParams: () => new URLSearchParams({ next: mocks.next, plan: mocks.interval }),
 }));
 vi.mock('@/hooks/use-auth-user', () => ({ useAuthUser: () => ({ user: mocks.user, ready: true }) }));
 vi.mock('@/lib/firebase', () => ({ auth: {}, signInWithEmail: vi.fn(), signInWithGoogle: vi.fn(), signUpWithEmail: vi.fn() }));
 vi.mock('firebase/auth', () => ({ sendPasswordResetEmail: vi.fn(), updateProfile: vi.fn() }));
 vi.mock('@/lib/auth-session', () => ({ synchronizeServerSession: mocks.sync }));
-vi.mock('@/lib/billing-client', () => ({ fetchBillingStatus: mocks.fetch, startCheckout: vi.fn(), BillingClientError: class extends Error {} }));
+vi.mock('@/lib/billing-client', () => ({ fetchBillingStatus: mocks.fetch, startCheckout: mocks.checkout, BillingClientError: class extends Error {} }));
 vi.mock('@/components/billing/post-payment-connect', () => ({
-  PostPaymentConnect: ({ next, activatePlan, hasProAccess }: { next?: string; activatePlan?: string; hasProAccess?: boolean }) =>
-    React.createElement('div', { 'data-next': next, 'data-activate-plan': activatePlan, 'data-pro-access': hasProAccess }, 'Google Ads connection'),
+  PostPaymentConnect: ({ next, hasProAccess }: { next?: string; hasProAccess?: boolean }) =>
+    React.createElement('div', { 'data-next': next, 'data-pro-access': hasProAccess }, 'Google Ads connection'),
 }));
 vi.mock('next/link', () => ({
   default: ({ children, ...props }: React.ComponentProps<'a'>) => React.createElement('a', props, children),
@@ -61,9 +64,11 @@ beforeEach(() => {
   mocks.navigate.mockReset();
   vi.stubGlobal('window', { location: { href: 'https://app.example.test/', assign: mocks.navigate } });
   mocks.next = '/dashboard';
+  mocks.interval = 'monthly';
   mocks.selection = undefined;
   mocks.fetch.mockReset().mockImplementation(async () => mocks.status);
   mocks.sync.mockReset().mockResolvedValue(undefined);
+  mocks.checkout.mockReset().mockResolvedValue(undefined);
   mocks.setState.mockReset();
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -96,6 +101,7 @@ describe('three-step onboarding', () => {
     mocks.next = next;
     clickPlan('Continue with Free');
     expect(mocks.sync).toHaveBeenCalledOnce();
+    expect(mocks.checkout).not.toHaveBeenCalled();
     expect(mocks.navigate).not.toHaveBeenCalled();
     const selection = { uid: 'user-a', plan: 'free' } as const;
     await vi.waitFor(() => expect(mocks.setState).toHaveBeenCalledWith(selection));
@@ -107,17 +113,33 @@ describe('three-step onboarding', () => {
     expect(html).not.toContain('Pro payment');
   });
 
-  it('sends an unpaid Pro selection through Connect without starting checkout', async () => {
+  it.each(['monthly', 'yearly'] as const)('opens %s Pro checkout before Connect', async (interval) => {
     mocks.status = { ...mocks.status!, hasAccess: false, status: 'none' };
-    clickPlan('Continue with Pro ');
-    const selection = { uid: 'user-a', plan: 'monthly' } as const;
-    await vi.waitFor(() => expect(mocks.setState).toHaveBeenCalledWith(selection));
+    mocks.interval = interval;
+    clickPlan('Continue with Pro');
+    await vi.waitFor(() => expect(mocks.checkout).toHaveBeenCalledWith(mocks.user, interval, true));
+    expect(mocks.sync).toHaveBeenCalledOnce();
+    expect(mocks.sync.mock.invocationCallOrder[0]).toBeLessThan(mocks.checkout.mock.invocationCallOrder[0]);
+    expect(mocks.setState).not.toHaveBeenCalledWith({ uid: 'user-a', plan: interval });
     expect(mocks.navigate).not.toHaveBeenCalled();
-    mocks.selection = selection;
-    mocks.nullCalls = 0;
-    const html = renderToStaticMarkup(React.createElement(AuthFlow, { mode: 'sign-up' }));
-    expect(html).toContain('data-activate-plan="monthly"');
-    expect(html).toContain('data-pro-access="false"');
+  });
+
+  it('shows checkout errors and stays on the plan step', async () => {
+    mocks.status = { ...mocks.status!, hasAccess: false, status: 'none' };
+    mocks.checkout.mockRejectedValueOnce(new Error('Checkout unavailable'));
+    clickPlan('Continue with Pro');
+    await vi.waitFor(() => expect(mocks.setState).toHaveBeenCalledWith('Checkout unavailable'));
+    expect(mocks.setState).toHaveBeenCalledWith(false);
+    expect(mocks.setState).not.toHaveBeenCalledWith({ uid: 'user-a', plan: 'monthly' });
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+
+  it('does not open checkout if session synchronization fails', async () => {
+    mocks.status = { ...mocks.status!, hasAccess: false, status: 'none' };
+    mocks.sync.mockRejectedValueOnce(new Error('Session unavailable'));
+    clickPlan('Continue with Pro');
+    await vi.waitFor(() => expect(mocks.setState).toHaveBeenCalledWith('Session unavailable'));
+    expect(mocks.checkout).not.toHaveBeenCalled();
   });
 
   it('shows an error instead of entering the audit when session synchronization fails', async () => {
@@ -133,6 +155,39 @@ describe('three-step onboarding', () => {
     expect(renderToStaticMarkup(page)).toContain('href="/chat"');
     const invalid = await WelcomePage({ searchParams: Promise.resolve({ next: 'https://example.invalid' }) });
     expect(renderToStaticMarkup(invalid)).toContain('href="/audit"');
+  });
+});
+
+describe('onboarding checkout redirect', () => {
+  const user: User = {
+    uid: 'user-a', providerId: 'password', displayName: null, email: null,
+    phoneNumber: null, photoURL: null, emailVerified: false, isAnonymous: false,
+    metadata: {}, providerData: [], refreshToken: '', tenantId: null,
+    delete: vi.fn(), getIdToken: vi.fn().mockResolvedValue('test-token'),
+    getIdTokenResult: vi.fn(), reload: vi.fn(), toJSON: vi.fn(),
+  };
+
+  it.each(['monthly', 'yearly'] as const)('requests a server-created %s checkout and opens it', async (interval) => {
+    const { startCheckout } = await vi.importActual<typeof import('@/lib/billing-client')>('@/lib/billing-client');
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ url: 'https://sandbox.polar.sh/checkout/example' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+
+    await startCheckout(user, interval, true);
+
+    expect(fetch).toHaveBeenCalledWith('/api/billing/checkout', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ interval, onboarding: true }),
+      headers: expect.objectContaining({ Authorization: 'Bearer test-token' }),
+    }));
+    expect(mocks.navigate).toHaveBeenCalledWith('https://sandbox.polar.sh/checkout/example');
+  });
+
+  it('does not redirect when checkout creation fails', async () => {
+    const { startCheckout } = await vi.importActual<typeof import('@/lib/billing-client')>('@/lib/billing-client');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'Checkout unavailable' }), { status: 503 })));
+
+    await expect(startCheckout(user, 'monthly', true)).rejects.toThrow('Checkout unavailable');
+    expect(mocks.navigate).not.toHaveBeenCalled();
   });
 });
 

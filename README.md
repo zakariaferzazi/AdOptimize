@@ -75,9 +75,9 @@ fallback without blocking the page controls.
 ## Sign-up
 
 Sign-up has three steps: Account, Plan, and Connect Google Ads. Free users can
-open their workspace after connecting or skipping. Users who select Pro can
-activate their selected interval from Billing after setup; selecting Pro does
-not charge the user or unlock paid access.
+open their workspace after connecting or skipping. Selecting Pro opens secure
+checkout for the chosen interval; connection follows verified payment confirmation.
+Returning from checkout alone does not unlock paid access.
 
 ## Deployment
 
@@ -569,7 +569,7 @@ Missing D1/configuration fails explicitly; `AI_STORE=memory` and
 
 | Route | Purpose |
 |---|---|
-| `/sign-up` | One page, four steps: **Account → Plan → Polar checkout → Success**. The step is derived from server-side state (signed in? active subscription?), so a returning user resumes correctly. Accepts `?plan=monthly\|yearly` and `?next=<app path>` (whitelisted). |
+| `/sign-up` | **Account → Plan → Connect**; Pro checkout happens after plan selection and before connection. The step is derived from server-side state (signed in? active subscription?), so a returning user resumes correctly. Accepts `?plan=monthly\|yearly` and `?next=<app path>` (whitelisted). |
 | `/sign-in` | Email/password or Google sign-in, then returns to `?next=` (whitelisted) or the dashboard. |
 | `/billing` | Manage an existing subscription (status, portal, invoices) inside the app. |
 | `/billing/success` | Return page after checkout. It polls the verified server state; returning from checkout never grants access by itself. |

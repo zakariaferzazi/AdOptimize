@@ -15,7 +15,7 @@ import { AgentIcon } from '@/components/ui/ai-model-icons';
 import { BrandLogoIcon } from '@/components/ui/brand-logo';
 import { useAuthUser } from '@/hooks/use-auth-user';
 import { parseInterval, safeNext, type PlanInterval } from '@/lib/auth-redirect';
-import { fetchBillingStatus, type BillingStatus } from '@/lib/billing-client';
+import { fetchBillingStatus, startCheckout, type BillingStatus } from '@/lib/billing-client';
 import { synchronizeServerSession } from '@/lib/auth-session';
 import { PostPaymentConnect } from '@/components/billing/post-payment-connect';
 import { FREE_PLAN_SUMMARY, FREE_WORKSPACE_PATHS } from '@/lib/plans';
@@ -223,22 +223,26 @@ function AccountForm({ mode, next, onDone }: { mode: Mode; next: string; onDone:
 
 const PRO_FEATURES = ['AI Marketing Agent and campaign management', 'Dashboard, campaigns and reports', 'Audits without the Free monthly quota', 'Budget Optimizer'];
 
-type SignupPlan = 'free' | PlanInterval;
-
-function PlanStep({ user, initial, onSelect }: { user: User; initial: PlanInterval; onSelect: (plan: SignupPlan) => void }) {
+function PlanStep({ user, initial, onSelectFree }: { user: User; initial: PlanInterval; onSelectFree: () => void }) {
   const [interval, setInterval] = useState<PlanInterval>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const continueWith = async (choice: SignupPlan) => {
+  const continueWith = async (choice: 'free' | PlanInterval) => {
     if (busy) return;
     setBusy(true); setError(null);
     try {
       await synchronizeServerSession(user);
-      onSelect(choice);
+      if (choice === 'free') {
+        onSelectFree();
+        setBusy(false);
+      } else {
+        await startCheckout(user, choice, true);
+      }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Unable to continue setup.');
-    } finally { setBusy(false); }
+      setBusy(false);
+    }
   };
 
   return (
@@ -266,9 +270,9 @@ function PlanStep({ user, initial, onSelect }: { user: User; initial: PlanInterv
         {PRO_FEATURES.map((feature) => <li key={feature} className="flex items-start gap-2"><Check className="w-3.5 h-3.5 mt-0.5 text-[#6D28D9] shrink-0" />{feature}</li>)}
       </ul>
       <button type="button" onClick={() => { void continueWith(interval); }} disabled={busy} className="w-full rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white text-sm font-semibold px-6 py-3 flex items-center justify-center gap-2 transition-colors">
-        Continue with Pro <ArrowRight className="w-4 h-4" />
+        {busy ? 'Please wait...' : 'Continue with Pro'} <ArrowRight className="w-4 h-4" />
       </button>
-      <p className="text-xs text-slate-500">No payment during sign-up. Activate Pro in Billing after setup.</p>
+      <p className="text-xs text-slate-500">Continue to secure checkout, then connect Google Ads after payment is confirmed.</p>
     </div>
   );
 }
@@ -281,7 +285,7 @@ export function AuthFlow({ mode }: { mode: Mode }) {
   const { user, ready } = useAuthUser();
   const [loaded, setLoaded] = useState<{ uid: string; status?: BillingStatus; error?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [selection, setSelection] = useState<{ uid: string; plan: SignupPlan }>();
+  const [selection, setSelection] = useState<{ uid: string; plan: 'free' }>();
   const signUp = mode === 'sign-up';
 
   // The step is derived from server-side truth, so a returning user resumes exactly where they left off.
@@ -315,7 +319,6 @@ export function AuthFlow({ mode }: { mode: Mode }) {
   const step = !user ? 0 : status?.hasAccess || selected ? 2 : 1;
   const connectDestination = status?.hasAccess ? next
     : FREE_WORKSPACE_PATHS.includes(next) ? next : '/audit';
-  const activatePlan = !status?.hasAccess && selected !== 'free' ? selected : undefined;
 
   const heading = signUp
     ? step === 0 ? 'Create your AdOptimize account' : step === 1 ? 'Choose your plan' : 'Bring your campaigns to life'
@@ -361,8 +364,8 @@ export function AuthFlow({ mode }: { mode: Mode }) {
                 </div>
               )
               : !status ? <p role="status" className="text-sm text-slate-500 flex items-center gap-2"><AppLoader className="h-4 w-4" /> Checking your plan...</p>
-              : step === 2 ? <PostPaymentConnect next={connectDestination} hasProAccess={status.hasAccess} activatePlan={activatePlan} />
-              : <PlanStep user={user} initial={plan} onSelect={(choice) => setSelection({ uid: user.uid, plan: choice })} />}
+              : step === 2 ? <PostPaymentConnect next={connectDestination} hasProAccess={status.hasAccess} />
+              : <PlanStep user={user} initial={plan} onSelectFree={() => setSelection({ uid: user.uid, plan: 'free' })} />}
           </div>
         </section>
         <ShowcasePanel />

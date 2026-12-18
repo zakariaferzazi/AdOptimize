@@ -7,16 +7,14 @@ import { AlertCircle, ArrowRight, RefreshCw } from 'lucide-react';
 import { AdOptimizeProvider, useAdOptimize } from '@/context/adoptimize-context';
 import { useGoogleAdsConnection } from '@/hooks/use-google-ads-connection';
 import { GoogleAdsLogo } from '@/components/ui/google-ads-logo';
-import { safeNext, type PlanInterval } from '@/lib/auth-redirect';
+import { safeNext } from '@/lib/auth-redirect';
 import { synchronizeServerSession } from '@/lib/auth-session';
 
-export function PostPaymentConnect({ next = '/dashboard', hasProAccess = true, activatePlan }: {
+export function PostPaymentConnect({ next = '/dashboard', hasProAccess = true }: {
   next?: string;
   hasProAccess?: boolean;
-  activatePlan?: PlanInterval;
 }) {
-  const destination = activatePlan ? `/billing?plan=${activatePlan}` : safeNext(next);
-  return <AdOptimizeProvider allowPaidSync={hasProAccess}><ConnectionStep next={destination} hasProAccess={hasProAccess} /></AdOptimizeProvider>;
+  return <AdOptimizeProvider allowPaidSync={hasProAccess}><ConnectionStep next={safeNext(next)} hasProAccess={hasProAccess} /></AdOptimizeProvider>;
 }
 
 function ConnectionStep({ next, hasProAccess }: { next: string; hasProAccess: boolean }) {
