@@ -101,7 +101,10 @@ describe('multi-turn campaign creation', () => {
     expect(turn1.status).toBe(200);
     expect(turn1.body.openRouterRequestCount).toBe(1);
     // Only the cached account-info lookup that supplies the account time zone; no data reads.
-    expect(fake.requests.filter((request) => request.kind !== 'query' || request.from !== 'customer')).toHaveLength(0);
+    expect(fake.requests).toHaveLength(1);
+    expect(fake.requests[0]).toMatchObject({ kind: 'query', from: 'customer' });
+    expect(fake.requests[0].query).toMatch(/\bcustomer\.time_zone\b/);
+    expect(fake.requests[0].query).not.toMatch(/\b(metrics|segments)\./);
     const conversationId = turn1.body.conversationId;
 
     // Turn 2: the name plus a currency that does not match the account.
