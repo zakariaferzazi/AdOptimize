@@ -117,6 +117,13 @@ server-saved chats. Older chats that only exist in a browser cache are not
 automatically uploaded; continuing such a chat recovers its transcript when the
 server has no messages for that conversation.
 
+The marketing agent can read campaign ad groups, ads and configured creative
+assets from the connected Google Ads account. This includes responsive search,
+App and responsive display ad creative fields, Performance Max asset-group
+links, and campaign-level asset links. Other ad types return ad metadata.
+These reads show what's configured, not which creative combinations served.
+They do not change ads or bypass proposal approval.
+
 ## Google Ads audit
 
 Free accounts can run five completed audits per UTC

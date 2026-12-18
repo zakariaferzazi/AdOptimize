@@ -9,6 +9,7 @@ import {
   type GoogleAdsContext,
 } from '@/lib/google-ads/gaql';
 import { searchLocations } from '@/lib/google-ads/geo';
+import { listCampaignCreatives } from '@/lib/google-ads/creatives';
 import {
   getCampaignDetails,
   getConversionSetup,
@@ -104,6 +105,44 @@ describe('GAQL gateway', () => {
 });
 
 describe('reporting', () => {
+  it('reads Performance Max asset group links and reports incomplete coverage', async () => {
+    fake.account.campaigns[0].channel = 'PERFORMANCE_MAX';
+    const queries: string[] = [];
+    vi.stubGlobal('fetch', async (input: unknown, init?: RequestInit) => {
+      const { query } = JSON.parse(String(init?.body)) as { query: string };
+      queries.push(query);
+      if (query.includes('FROM asset_group_asset ')) {
+        return Response.json([{ results: ['8', '9'].map((id) => ({
+          assetGroup: { id: '456', name: 'Boots', status: 'ENABLED' },
+          assetGroupAsset: { fieldType: 'YOUTUBE_VIDEO', status: 'ENABLED' },
+          asset: { id, type: 'YOUTUBE_VIDEO', youtubeVideoAsset: { youtubeVideoId: 'sample12345' } },
+        })) }]);
+      }
+      if (query.includes('FROM campaign_asset ')) return Response.json([]);
+      return fake.fetch(input, init);
+    });
+    const result = await listCampaignCreatives(context, { campaignId: '111', assetGroupId: '456', limit: 1 });
+    expect(queries.find((query) => query.includes('FROM asset_group_asset '))).toContain("campaign.id = 111 AND asset_group.status != 'REMOVED' AND asset_group_asset.status != 'REMOVED' AND asset_group.id = 456");
+    expect(queries.some((query) => query.includes('FROM ad_group_ad '))).toBe(false);
+    expect(result).toMatchObject({
+      assetGroupAssets: {
+        items: [{ assetGroupId: '456', assetId: '8', fieldType: 'YOUTUBE_VIDEO', youtubeVideoId: 'sample12345' }],
+        hasMore: true,
+      },
+      campaignAssets: { items: [], hasMore: false },
+    });
+  });
+
+  it('rejects invalid filters and preserves query errors rather than calling assets missing', async () => {
+    await expect(listCampaignCreatives(context, { campaignId: '111', adGroupId: '1 OR 1=1' }))
+      .rejects.toMatchObject({ payload: { code: 'invalid_argument' } });
+    expect(fake.requests).toEqual([]);
+    fake.failNext((request) => request.from === 'ad_group_ad', 'USER_PERMISSION_DENIED', 'authorizationError');
+    await expect(listCampaignCreatives(context, { campaignId: '111' })).rejects.toMatchObject({
+      info: { googleAdsError: { code: 'USER_PERMISSION_DENIED' } },
+    });
+  });
+
   it('lists every campaign with real IDs, including ones without metrics', async () => {
     const result = await listCampaigns(context, { dateRange: 'LAST_30_DAYS' });
     expect(result.totalCampaigns).toBe(4);

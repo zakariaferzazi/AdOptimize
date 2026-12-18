@@ -1,6 +1,7 @@
 import type { ToolDefinition } from '@/lib/openrouter-service';
 import { DATE_PRESETS, type GoogleAdsContext } from '@/lib/google-ads/gaql';
 import { searchLocations } from '@/lib/google-ads/geo';
+import { listCampaignCreatives } from '@/lib/google-ads/creatives';
 import {
   getCampaignDetails,
   getConversionSetup,
@@ -194,6 +195,23 @@ const READ_TOOLS: ReadTool[] = [
       additionalProperties: false,
     },
     handler: listAdGroups,
+  },
+  {
+    name: 'list_campaign_creatives',
+    kind: 'read',
+    description: 'Inspect ads and their configured creative assets (headlines, descriptions, media references), or Performance Max asset groups and assets. Also returns links such as campaign-level sitelinks. Use for questions about assets, creatives or ad copy on a campaign. This is configuration, not asset serving history.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        campaignId, campaignName,
+        adGroupId: { type: 'string', description: 'Optional numeric ad group ID, from list_ad_groups.' },
+        adId: { type: 'string', description: 'Optional numeric ad ID to narrow the results.' },
+        assetGroupId: { type: 'string', description: 'Optional numeric Performance Max asset group ID.' },
+        limit: { type: 'number', minimum: 1, maximum: 25, description: 'Whole-number maximum items per result section (default 10). hasMore indicates incomplete coverage.' },
+      },
+      additionalProperties: false,
+    },
+    handler: listCampaignCreatives,
   },
   {
     name: 'list_keywords',

@@ -100,6 +100,53 @@ describe('agent loop', () => {
     expect(result.usage.modelCalls).toBe(2);
   });
 
+  it('can follow up on a known campaign with live ad copy and campaign assets', async () => {
+    vi.stubGlobal('fetch', async (input: unknown, init?: RequestInit) => {
+      const { query } = JSON.parse(String(init?.body)) as { query: string };
+      if (query.includes('FROM ad_group_ad ')) {
+        expect(query).toContain('campaign.id = 111');
+        expect(query).toContain('ad_group_ad.ad.responsive_search_ad.headlines');
+        return Response.json([{ results: [{
+          adGroup: { id: '5001', name: 'Brand Exact', status: 'ENABLED' },
+          adGroupAd: { status: 'PAUSED', ad: { id: '123', type: 'RESPONSIVE_SEARCH_AD', responsiveSearchAd: {
+            headlines: [{ text: 'Acme hiking boots' }],
+          } } },
+        }] }]);
+      }
+      if (query.includes('FROM campaign_asset ')) {
+        expect(query).toContain("campaign_asset.campaign = 'customers/1234567890/campaigns/111'");
+        return Response.json([{ results: [{
+          campaignAsset: { fieldType: 'SITELINK', status: 'ENABLED' },
+          asset: { id: '42', type: 'SITELINK', sitelinkAsset: { linkText: 'Shop boots' } },
+        }] }]);
+      }
+      return fake.fetch(input, init);
+    });
+    scripted.script((request) => {
+      expect(request.tools?.some((tool) => tool.function?.name === 'list_campaign_creatives')).toBe(true);
+      return toolResponse([{ name: 'list_campaign_creatives', args: { campaignId: '111' } }]);
+    }, (request) => {
+      expect(scripted.lastToolResult(request)).toMatchObject({
+        ads: { items: [{
+          adId: '123', adGroupId: '5001', status: 'PAUSED', creative: { headlines: [{ text: 'Acme hiking boots' }] },
+        }], hasMore: false },
+        campaignAssets: { items: [{ fieldType: 'SITELINK', text: 'Shop boots' }] },
+      });
+      return textResponse('The paused Brand Exact ad uses “Acme hiking boots.” The campaign has a “Shop boots” sitelink.');
+    });
+    const saveProposal = vi.fn();
+    const result = await runAgent(options({
+      history: [
+        { role: 'assistant', content: 'Brand - Search is campaign 111.' },
+        { role: 'user', content: 'What assets are used on that campaign?' },
+      ],
+      saveProposal,
+    }));
+    expect(result.toolCalls[0]).toMatchObject({ name: 'list_campaign_creatives', isError: false });
+    expect(saveProposal).not.toHaveBeenCalled();
+    expect(fake.mutates()).toEqual([]);
+  });
+
   it('saves task memory alongside a finished reply without another model call', async () => {
     scripted.script(
       toolResponse(
