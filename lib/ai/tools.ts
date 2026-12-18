@@ -1,9 +1,10 @@
 import type { ToolDefinition } from '@/lib/openrouter-service';
-import { DATE_PRESETS, type GoogleAdsContext } from '@/lib/google-ads/gaql';
+import { accountToday, DATE_PRESETS, type GoogleAdsContext } from '@/lib/google-ads/gaql';
 import { searchLocations } from '@/lib/google-ads/geo';
 import { listCampaignCreatives } from '@/lib/google-ads/creatives';
 import {
   getCampaignDetails,
+  getAccountInfo,
   getConversionSetup,
   getPerformance,
   getSearchTerms,
@@ -75,6 +76,8 @@ export interface ToolRuntime {
   setState(state: AgentState): void;
   /** Persist a proposal. Required for write tools. */
   saveProposal?(draft: ProposalDraft): Promise<StoredProposal>;
+  /** Clock for date resolution; defaults to the current time. */
+  now?: Date;
 }
 
 export interface ToolOutcome {
@@ -88,7 +91,7 @@ export interface ToolOutcome {
 // ---------------------------------------------------------------------------
 
 const dateProps: Record<string, JsonSchemaProperty> = {
-  dateRange: { type: 'string', enum: [...DATE_PRESETS], description: 'Reporting period in the account time zone. Defaults to LAST_30_DAYS. TODAY includes today; LAST_N_DAYS presets end yesterday and exclude today.' },
+  dateRange: { type: 'string', enum: [...DATE_PRESETS], description: 'Reporting period in the account time zone. Defaults to LAST_30_DAYS. TODAY is today only. LAST_7/14/30/90_DAYS cover those complete days plus today so far, so recent spend is never missed; today is partial.' },
   startDate: { type: 'string', description: 'YYYY-MM-DD. With endDate, overrides dateRange.' },
   endDate: { type: 'string', description: 'YYYY-MM-DD.' },
 };
@@ -126,7 +129,7 @@ const READ_TOOLS: ReadTool[] = [
     name: 'get_performance',
     kind: 'read',
     description:
-      'Performance report at account, campaign, ad_group or keyword level for a period, optionally broken down by day, device or network and compared with the previous equal period. Use for trends, comparisons and "why did X change" questions.',
+      'Performance report at account, campaign, ad_group or keyword level for a period, optionally broken down by day, device, network or country (users\' physical location), and compared with the previous equal period. Passing a campaign reports that campaign. Results include the campaign type. Use for trends, comparisons, "where did clicks/spend come from" and "why did X change" questions.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -134,7 +137,7 @@ const READ_TOOLS: ReadTool[] = [
         campaignId,
         campaignName,
         adGroupId: { type: 'string' },
-        breakdown: { type: 'string', enum: ['none', 'day', 'device', 'network'] },
+        breakdown: { type: 'string', enum: ['none', 'day', 'device', 'network', 'country'] },
         compareToPrevious: { type: 'boolean' },
         ...dateProps,
         limit,
@@ -555,6 +558,38 @@ function runTaskUpdate(rawArgs: Record<string, unknown>, runtime: ToolRuntime): 
   }
 }
 
+const ROLLING_PRESET_DAYS: Record<string, number> = { LAST_7_DAYS: 7, LAST_14_DAYS: 14, LAST_30_DAYS: 30, LAST_90_DAYS: 90 };
+
+/**
+ * Rolling presets in Google Ads end yesterday, which hides today's spend from
+ * an agent answering "how is my campaign doing". For agent reads they cover the
+ * complete days plus today so far, in the account time zone.
+ */
+async function withTodayIncluded(
+  tool: ReadTool,
+  args: Record<string, unknown>,
+  runtime: ToolRuntime
+): Promise<{ args: Record<string, unknown>; periodLabel?: string }> {
+  if (!('dateRange' in tool.inputSchema.properties)) return { args };
+  if (args.startDate !== undefined || args.endDate !== undefined) return { args };
+  const days = ROLLING_PRESET_DAYS[args.dateRange === undefined ? 'LAST_30_DAYS' : String(args.dateRange)];
+  if (!days) return { args };
+  if (!runtime.ads.timeZone) {
+    try {
+      await getAccountInfo(runtime.ads);
+    } catch {
+      // Dates fall back to UTC; the explicit range is still reported.
+    }
+  }
+  const today = accountToday(runtime.ads.timeZone, runtime.now);
+  const start = new Date(today.getTime() - days * 86_400_000);
+  const { dateRange: _preset, ...rest } = args;
+  return {
+    args: { ...rest, startDate: start.toISOString().slice(0, 10), endDate: today.toISOString().slice(0, 10) },
+    periodLabel: `last ${days} days plus today so far (today is partial)`,
+  };
+}
+
 export async function executeTool(
   name: string,
   args: Record<string, unknown>,
@@ -565,7 +600,11 @@ export async function executeTool(
   const read = READ_TOOLS.find((tool) => tool.name === name);
   if (read) {
     try {
-      const payload = (await read.handler(runtime.ads, args || {})) as Record<string, any>;
+      const { args: readArgs, periodLabel } = await withTodayIncluded(read, args || {}, runtime);
+      const payload = (await read.handler(runtime.ads, readArgs)) as Record<string, any>;
+      if (periodLabel && payload?.dateRange && typeof payload.dateRange === 'object') {
+        payload.dateRange = { ...payload.dateRange, label: periodLabel };
+      }
       return { kind: 'read', isError: false, payload, resources: resourcesFromRead(name, payload) };
     } catch (error) {
       return errorOutcome('read', error);

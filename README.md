@@ -119,10 +119,17 @@ server has no messages for that conversation.
 
 The marketing agent can read campaign ad groups, ads and configured creative
 assets from the connected Google Ads account. This includes responsive search,
-App and responsive display ad creative fields, Performance Max asset-group
-links, and campaign-level asset links. Other ad types return ad metadata.
-These reads show what's configured, not which creative combinations served.
-They do not change ads or bypass proposal approval.
+App, responsive display, video responsive and in-stream video ad creative
+fields, the images and YouTube videos those ads use, Performance Max
+asset-group links, and campaign-level asset links. Other ad types return ad
+metadata. These reads show what's configured, not which creative combinations
+served. They do not change ads or bypass proposal approval.
+
+Agent performance reads report the campaign type and can break results down by
+users' country. Rolling periods (last 7/14/30/90 days, and the default) cover
+those complete days plus today so far in the account time zone, so today's
+spend is never missed; reports, audits and the dashboard keep the Google Ads
+convention of complete days ending yesterday.
 
 ## Google Ads audit
 

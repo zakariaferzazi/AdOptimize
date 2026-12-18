@@ -19,7 +19,7 @@ export interface FakeCampaign {
   id: string;
   name: string;
   status: 'ENABLED' | 'PAUSED' | 'REMOVED';
-  channel: 'SEARCH' | 'MULTI_CHANNEL' | 'DISPLAY' | 'PERFORMANCE_MAX';
+  channel: 'SEARCH' | 'MULTI_CHANNEL' | 'DISPLAY' | 'PERFORMANCE_MAX' | 'VIDEO';
   subType?: string;
   bidding: string;
   budgetId: string;
@@ -374,7 +374,41 @@ export class FakeGoogleAds {
     const statusMatch = /campaign\.status = '(\w+)'/.exec(query)?.[1];
     const campaignById = (id: string) => account.campaigns.find((campaign) => campaign.id === id);
 
+    // Mirror real GAQL validation that previously only failed in production.
+    if (/ORDER\s+BY[\s\S]*\.resource_name/i.test(query)) {
+      throw new Error("PROHIBITED_FIELD_IN_ORDER_BY_CLAUSE: resource_name may not be used in ORDER BY.");
+    }
+    if (from === 'customer' && /WHERE[\s\S]*\b(campaign|ad_group)\./i.test(query)) {
+      throw new Error("PROHIBITED_RESOURCE_TYPE_IN_WHERE_CLAUSE: Cannot filter on fields from the following resource: 'CAMPAIGN'.");
+    }
+
     switch (from) {
+      case 'user_location_view':
+        return account.campaigns
+          .filter((campaign) => campaign.status !== 'REMOVED')
+          .filter((campaign) => !campaignId || campaign.id === campaignId)
+          .flatMap((campaign) => {
+            const locations = account.campaignLocations.filter((location) => location.campaignId === campaign.id && !location.negative);
+            const countries = locations
+              .map((location) => location.geoTargetConstant.split('/').pop()!)
+              .filter((id) => account.geoTargets.some((geo) => geo.id === id && geo.targetType === 'Country'));
+            return countries.map((id, index) => {
+              // Split delivery across targeted countries; the first country takes the larger share.
+              const share = countries.length === 1 ? 1 : index === 0 ? 0.75 : 0.25 / (countries.length - 1);
+              const m = campaign.metrics;
+              return {
+                campaign: { id: campaign.id, name: campaign.name },
+                userLocationView: { countryCriterionId: id, targetingLocation: true },
+                metrics: metricRow({
+                  impressions: Math.round(m.impressions * share),
+                  clicks: Math.round(m.clicks * share),
+                  costMicros: Math.round(m.costMicros * share),
+                  conversions: m.conversions * share,
+                  conversionsValue: m.conversionsValue * share,
+                }),
+              };
+            });
+          });
       case 'customer':
         if (/metrics\./.test(query)) {
           const total = account.campaigns.reduce((sum, campaign) => {

@@ -66,7 +66,8 @@ describe('agent loop', () => {
     expect(prompt).toContain('Today is 2026-12-18 in the account time zone (Asia/Tokyo)');
     expect(prompt).toMatch(/Never call this date tomorrow/);
     expect(prompt).toMatch(/use dateRange TODAY/);
-    expect(prompt).toMatch(/exclude today/);
+    expect(prompt).toMatch(/plus today so far/);
+    expect(prompt).toMatch(/Never ask the user for any of them/);
   });
 
   it('loads the account time zone before building the prompt when it is unknown', async () => {
@@ -83,7 +84,7 @@ describe('agent loop', () => {
     expect(result.usage.modelCalls).toBe(2);
     const toolResult = scripted.lastToolResult();
     expect(toolResult.campaigns.map((campaign: any) => campaign.id)).toContain('111');
-    expect(toolResult.dateRange.label).toBe('last 7 days');
+    expect(toolResult.dateRange.label).toBe('last 7 days plus today so far (today is partial)');
     expect(result.producedMessages.map((message) => message.role)).toEqual(['assistant', 'tool', 'assistant']);
   });
 
@@ -144,6 +145,72 @@ describe('agent loop', () => {
     }));
     expect(result.toolCalls[0]).toMatchObject({ name: 'list_campaign_creatives', isError: false });
     expect(saveProposal).not.toHaveBeenCalled();
+    expect(fake.mutates()).toEqual([]);
+  });
+
+  it('analyses a video campaign as asked in production: today included, type known, countries and video assets readable', async () => {
+    fake.account.campaigns.push({
+      id: '555', name: 'Video Remarketing', status: 'ENABLED', channel: 'VIDEO', bidding: 'TARGET_CPM',
+      budgetId: '9555', budgetMicros: 15_000_000, metrics: { impressions: 4000, clicks: 30, costMicros: 10_110_000, conversions: 0, conversionsValue: 0 },
+    });
+    fake.account.campaignLocations.push(
+      { campaignId: '555', criterionId: '8501', geoTargetConstant: 'geoTargetConstants/2826', negative: false },
+      { campaignId: '555', criterionId: '8502', geoTargetConstant: 'geoTargetConstants/2840', negative: false },
+    );
+    const creativeQueries: string[] = [];
+    vi.stubGlobal('fetch', async (input: unknown, init?: RequestInit) => {
+      const { query } = JSON.parse(String(init?.body)) as { query: string };
+      const from = /FROM\s+(\w+)/i.exec(query)?.[1];
+      if (from === 'ad_group_ad' || from === 'campaign_asset' || from === 'asset') {
+        creativeQueries.push(query);
+        expect(query).not.toMatch(/ORDER\s+BY/i);
+      }
+      if (from === 'ad_group_ad') {
+        expect(query).toContain('ad_group_ad.ad.video_responsive_ad.videos');
+        return Response.json([{ results: [{
+          adGroup: { id: '6001', name: 'Site visitors', status: 'ENABLED' },
+          adGroupAd: { status: 'ENABLED', ad: { id: '700', type: 'VIDEO_RESPONSIVE_AD', videoResponsiveAd: {
+            headlines: [{ text: 'Come back to Q9' }], videos: [{ asset: 'customers/1234567890/assets/77' }],
+          } } },
+        }] }]);
+      }
+      if (from === 'campaign_asset') return Response.json([]);
+      if (from === 'asset') {
+        expect(query).toContain("'customers/1234567890/assets/77'");
+        return Response.json([{ results: [{ asset: {
+          resourceName: 'customers/1234567890/assets/77', id: '77', type: 'YOUTUBE_VIDEO',
+          youtubeVideoAsset: { youtubeVideoId: 'abc123XYZ00', youtubeVideoTitle: 'Q9 promo' },
+        } }] }]);
+      }
+      return fake.fetch(input, init);
+    });
+
+    // The exact calls Gemini made in production: a campaign with no level, a rolling preset, plus a country view.
+    scripted.script(toolResponse([
+      { name: 'get_performance', args: { breakdown: 'none', dateRange: 'LAST_30_DAYS', campaignName: 'video remarketing' } },
+      { name: 'get_performance', args: { breakdown: 'country', dateRange: 'LAST_30_DAYS', campaignName: 'video remarketing' } },
+      { name: 'list_campaign_creatives', args: { campaignName: 'Video Remarketing' } },
+    ]), textResponse('Video Remarketing spent £10.11, mostly in the United Kingdom.'));
+
+    const result = await runAgent(options({
+      history: [{ role: 'user', content: 'Analyze my campaign video remarketing: what is wasting money, which countries, why CPC is expensive' }],
+      ads: { ...options().ads, currency: 'GBP', timeZone: 'Europe/London' },
+      now: new Date('2026-12-18T20:11:00Z'),
+    }));
+
+    expect(result.toolCalls.map((call) => call.isError)).toEqual([false, false, false]);
+    const [summary, countries, creatives] = result.toolCalls.map((call) => call.result as any);
+    expect(summary.scope).toMatchObject({ level: 'campaign', campaignId: '555', campaignType: 'VIDEO', campaignStatus: 'ENABLED' });
+    expect(summary.dateRange).toMatchObject({ startDate: '2026-11-18', endDate: '2026-12-18' });
+    expect(summary.dateRange.label).toMatch(/plus today/);
+    expect(summary.totals.cost).toBe(10.11);
+    expect(countries.rows.map((row: any) => row.country)).toEqual(['United Kingdom', 'United States']);
+    expect(countries.totals.cost).toBe(10.11);
+    expect(creatives.scope.campaignType).toBe('VIDEO');
+    expect(creatives.ads.items[0]).toMatchObject({ adType: 'VIDEO_RESPONSIVE_AD', creative: { headlines: [{ text: 'Come back to Q9' }] } });
+    expect(creatives.referencedAssets).toEqual([expect.objectContaining({ assetType: 'YOUTUBE_VIDEO', youtubeVideoId: 'abc123XYZ00', youtubeVideoTitle: 'Q9 promo' })]);
+    expect(creativeQueries).toHaveLength(3);
+    expect(fake.queries().some((request) => request.query?.includes("BETWEEN '2026-11-18' AND '2026-12-18'"))).toBe(true);
     expect(fake.mutates()).toEqual([]);
   });
 

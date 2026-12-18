@@ -321,7 +321,7 @@ export async function listCampaigns(context: GoogleAdsContext, args: Record<stri
 // ---------------------------------------------------------------------------
 
 type Level = 'account' | 'campaign' | 'ad_group' | 'keyword';
-type Breakdown = 'none' | 'day' | 'device' | 'network';
+type Breakdown = 'none' | 'day' | 'device' | 'network' | 'country';
 
 const LEVEL_SOURCES: Record<Level, { from: string; idFields: string[] }> = {
   account: { from: 'customer', idFields: [] },
@@ -345,6 +345,8 @@ const BREAKDOWN_FIELDS: Record<Breakdown, string | undefined> = {
   day: 'segments.date',
   device: 'segments.device',
   network: 'segments.ad_network_type',
+  // Users' physical country; reported from user_location_view instead of the level's resource.
+  country: 'user_location_view.country_criterion_id',
 };
 
 function entityKey(level: Level, row: Record<string, any>): { key: string; entity: Record<string, unknown> } {
@@ -385,6 +387,10 @@ function segmentValue(breakdown: Breakdown, row: Record<string, any>): string | 
   if (breakdown === 'day') return row.segments?.date;
   if (breakdown === 'device') return row.segments?.device;
   if (breakdown === 'network') return row.segments?.adNetworkType;
+  if (breakdown === 'country') {
+    const id = cleanId(row.userLocationView?.countryCriterionId);
+    return id || 'UNKNOWN';
+  }
   return undefined;
 }
 
@@ -399,7 +405,8 @@ async function aggregate(
   const segmentField = BREAKDOWN_FIELDS[breakdown];
   const fields = [...source.idFields, ...(segmentField ? [segmentField] : []), METRIC_FIELDS].join(', ');
   const where = [dateFilter(range), ...filters].join(' AND ');
-  const rows = await runGaql(context, `SELECT ${fields} FROM ${source.from} WHERE ${where}`);
+  const from = breakdown === 'country' ? 'user_location_view' : source.from;
+  const rows = await runGaql(context, `SELECT ${fields} FROM ${from} WHERE ${where}`);
 
   const groups = new Map<string, { entity: Record<string, unknown>; segment?: string; totals: Totals }>();
   const overall = emptyTotals();
@@ -416,17 +423,27 @@ async function aggregate(
 }
 
 export async function getPerformance(context: GoogleAdsContext, args: Record<string, unknown>) {
-  const level = (typeof args.level === 'string' ? args.level : 'account') as Level;
+  let level = (typeof args.level === 'string' ? args.level : 'account') as Level;
   if (!LEVEL_SOURCES[level]) throw invalidArgument(`Unsupported level "${String(args.level)}".`);
   const breakdown = (typeof args.breakdown === 'string' ? args.breakdown : 'none') as Breakdown;
   if (!(breakdown in BREAKDOWN_FIELDS)) throw invalidArgument(`Unsupported breakdown "${String(args.breakdown)}".`);
+  // The account resource (customer) cannot be filtered by campaign or ad group,
+  // so a scoped request reports at the narrowest level its filters require.
+  if (args.adGroupId !== undefined && (level === 'account' || level === 'campaign')) level = 'ad_group';
+  else if ((args.campaignId !== undefined || args.campaignName !== undefined) && level === 'account') level = 'campaign';
+  if (breakdown === 'country' && level === 'keyword') {
+    throw invalidArgument('The country breakdown is available at account, campaign and ad_group level, not keyword level.');
+  }
 
   const filters: string[] = [];
   let scope: Record<string, unknown> = { level };
   if (args.campaignId !== undefined || args.campaignName !== undefined) {
     const campaign = await resolveCampaign(context, args);
     filters.push(`campaign.id = ${campaign.id}`);
-    scope = { ...scope, campaignId: campaign.id, campaignName: campaign.name };
+    scope = {
+      ...scope, campaignId: campaign.id, campaignName: campaign.name,
+      campaignType: campaign.channel, campaignSubType: campaign.subType, campaignStatus: campaign.status,
+    };
   }
   if (args.adGroupId !== undefined) {
     const adGroupId = cleanId(args.adGroupId);
@@ -438,11 +455,15 @@ export async function getPerformance(context: GoogleAdsContext, args: Record<str
   if (level !== 'account') filters.push(`campaign.status != 'REMOVED'`);
 
   const range = await rangeFor(context, args);
-  const current = await aggregate(context, level, breakdown, range, filters);
-  const totals = finalizeMetrics(current.overall);
+  const [current, levelTotals] = await Promise.all([
+    aggregate(context, level, breakdown, range, filters),
+    // Location reports exclude traffic Google cannot place, so totals come from the level itself.
+    breakdown === 'country' ? aggregate(context, level, 'none', range, filters) : undefined,
+  ]);
+  const totals = finalizeMetrics((levelTotals ?? current).overall);
 
   const limit = clampLimit(args.limit, breakdown === 'day' ? 92 : 25, breakdown === 'day' ? 120 : 100);
-  const rows = current.groups
+  let rows: Array<Record<string, unknown> & { segment?: string; metrics: Metrics }> = current.groups
     .map((group) => ({ ...group.entity, ...(group.segment ? { segment: group.segment } : {}), metrics: finalizeMetrics(group.totals) }))
     .sort((left, right) =>
       breakdown === 'day'
@@ -456,6 +477,23 @@ export async function getPerformance(context: GoogleAdsContext, args: Record<str
     dateRange: rangeInfo(range),
     totals,
   };
+
+  if (breakdown === 'country') {
+    const ids = [...new Set(rows.slice(0, limit).map((row) => row.segment).filter((id): id is string => Boolean(id && id !== 'UNKNOWN')))];
+    try {
+      const geos = await fetchGeoTargetsByResourceNames(context, ids.map((id) => `geoTargetConstants/${id}`));
+      rows = rows.map((row) => {
+        const geo = row.segment ? geos.get(`geoTargetConstants/${row.segment}`) : undefined;
+        return { ...row, country: geo?.name ?? (row.segment === 'UNKNOWN' ? 'Unknown' : undefined), countryCode: geo?.countryCode };
+      });
+    } catch {
+      result.countryNamesUnavailable = true;
+    }
+    result.countryCoverage = {
+      attributed: finalizeMetrics(current.overall),
+      note: "Countries are users' physical locations. Traffic Google cannot place is excluded, so attributed totals can be lower than the campaign totals.",
+    };
+  }
 
   if (level !== 'account' || breakdown !== 'none') {
     result.rows = rows.slice(0, limit);
@@ -1149,7 +1187,10 @@ export async function runDiagnostics(context: GoogleAdsContext, args: Record<str
   if (scoped) {
     const ref = await resolveCampaign(context, args);
     campaigns = allCampaigns.filter((campaign) => campaign.id === ref.id);
-    scope = { level: 'campaign', campaignId: ref.id, campaignName: ref.name };
+    scope = {
+      level: 'campaign', campaignId: ref.id, campaignName: ref.name,
+      campaignType: ref.channel, campaignSubType: ref.subType, campaignStatus: ref.status,
+    };
   }
 
   const [termsResult, keywordsResult] = await Promise.all([

@@ -29,7 +29,13 @@ export function buildSystemPrompt(context: PromptContext): string {
 
 ACCOUNT
 - ${context.accountName} (customer ${formatCustomerId(context.customerId)}), billed in ${context.currency}. Today is ${context.today} in the account time zone (${context.timeZone || 'UTC'}). Never call this date tomorrow or treat it as a future date.
-- For today's spend or delivery, use dateRange TODAY (today's data may still be incomplete). LAST_7_DAYS, LAST_14_DAYS, LAST_30_DAYS and LAST_90_DAYS are complete days ending yesterday and exclude today. Do not say there was no spend today unless TODAY data shows none.
+- For today's spend or delivery alone, use dateRange TODAY (today's data may still be incomplete). LAST_7_DAYS, LAST_14_DAYS, LAST_30_DAYS and LAST_90_DAYS (and the default) cover those complete days plus today so far, so today's spend is included. Do not say there was no spend unless a period that includes today shows none.
+
+KNOW THE ACCOUNT — NEVER ASK FOR WHAT YOU CAN LOOK UP
+- Campaign type, sub-type, status, budget, bidding, networks, locations, ad groups, ads, creatives/assets (images, videos, headlines) and conversion setup are all readable. Never ask the user for any of them. Campaign reads return campaignType. Use get_campaign_details for settings and list_campaign_creatives for ads and assets.
+- If a read fails, try another read that answers the same question, then answer with what you have and say briefly what could not be read. Do not hand the question back to the user.
+- Spend with zero conversions is itself a finding, not a reason to stop. Still show where the money went: by device, network, country (breakdown country), ad group and, for Search, search terms and keywords. Explain CPC drivers from the data (network, device, country, bidding strategy, competition signals).
+- Video, Display and Demand Gen campaigns often aim at reach or views rather than conversions: judge them on impressions, clicks, CTR, CPC/CPM and their goal, and say so.
 
 CONVERSATION MEMORY (persisted from earlier turns; authoritative)
 ${memory || 'No tasks yet.'}

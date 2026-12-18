@@ -138,6 +138,7 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRunResult
       state = next;
     },
     saveProposal: options.saveProposal,
+    now: options.now,
   };
 
   const now = options.now || new Date();

@@ -105,6 +105,15 @@ describe('GAQL gateway', () => {
 });
 
 describe('reporting', () => {
+  it('reports a campaign requested at account level and breaks it down by named country', async () => {
+    const result = await getPerformance(context, { level: 'account', campaignId: '111', breakdown: 'country', dateRange: 'LAST_7_DAYS' }) as any;
+    expect(result.scope).toMatchObject({ level: 'campaign', campaignId: '111', campaignType: 'SEARCH' });
+    expect(result.totals.cost).toBe(900);
+    expect(result.rows.map((row: any) => [row.country, row.metrics.cost])).toEqual([['United States', 675], ['Canada', 225]]);
+    expect(result.countryCoverage.note).toMatch(/physical locations/);
+    expect(fake.queries('customer').filter((request) => /WHERE/.test(request.query || ''))).toHaveLength(0);
+    await expect(getPerformance(context, { level: 'keyword', breakdown: 'country' })).rejects.toMatchObject({ payload: { code: 'invalid_argument' } });
+  });
   it('reads Performance Max asset group links and reports incomplete coverage', async () => {
     fake.account.campaigns[0].channel = 'PERFORMANCE_MAX';
     const queries: string[] = [];
