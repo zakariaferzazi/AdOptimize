@@ -231,6 +231,41 @@ describe('agent loop', () => {
     expect(scripted.requests[0].maxTokens).toBe(8192);
   });
 
+  it('retries an empty length-limited response without blocking keyword or search term reads', async () => {
+    scripted.script(
+      { ...textResponse(''), finishReason: 'length', usage: { promptTokens: 65327, completionTokens: 8192 } },
+      toolResponse([
+        { name: 'list_keywords', args: { campaignId: '222' } },
+        { name: 'get_search_terms', args: { campaignId: '222' } },
+      ]),
+      (request) => {
+        expect(request.reasoningEffort).toBeUndefined();
+        expect(scripted.toolResults(request).map(({ name }) => name)).toEqual(['list_keywords', 'get_search_terms']);
+        return textResponse('Here are the keyword and search term findings.');
+      },
+    );
+    const result = await runAgent(options({
+      model: 'claude',
+      history: [{ role: 'user', content: 'Review all keywords and search terms for this campaign.' }],
+    }));
+    const [initial, retry] = scripted.requests;
+    expect(retry).toEqual({ ...initial, reasoningEffort: 'low', timeoutMs: expect.any(Number) });
+    expect(result.stopReason).toBe('answered');
+    expect(result.usage).toMatchObject({ modelCalls: 3, toolCalls: 2 });
+    expect(result.toolCalls.every(({ isError }) => !isError)).toBe(true);
+    expect(result.producedMessages.map(({ role }) => role)).toEqual(['assistant', 'tool', 'tool', 'assistant']);
+    expect(fake.mutates()).toEqual([]);
+  });
+
+  it.each([1, 6])('returns a retryable failure if empty output cannot be recovered (step limit %i)', async (maxModelCalls) => {
+    const emptyLength = { ...textResponse(' '), finishReason: 'length' };
+    scripted.script(...(maxModelCalls === 1 ? [emptyLength] : [emptyLength, emptyLength]));
+    const result = await runAgent(options({ limits: { maxModelCalls } }));
+    expect(result.stopReason).toBe('model_error');
+    expect(result.reply).toMatch(/Please try again/);
+    expect(result.toolCalls).toEqual([]);
+  });
+
   it('says so when a reply is still cut off after continuing', async () => {
     for (const part of ['A', 'B', 'C']) scripted.script({ ...textResponse(part), finishReason: 'length' });
     const result = await runAgent(options());

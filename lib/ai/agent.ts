@@ -1,6 +1,7 @@
 import {
   getModelDisplayName,
   getModelLimits,
+  OpenRouterError,
   sendOpenRouterChat,
   type ChatCompletionMessage,
   type OpenRouterResponse,
@@ -211,13 +212,18 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRunResult
 
   const remaining = () => limits.deadlineMs - (Date.now() - startedAt);
 
-  const callModel = async (extra: AgentMessage[] = [], toolChoice?: 'none'): Promise<OpenRouterResponse> => {
+  const callModel = async (
+    extra: AgentMessage[] = [],
+    toolChoice?: 'none',
+    reasoningEffort?: 'low',
+  ): Promise<OpenRouterResponse> => {
     const response = await sendOpenRouterChat({
       model: options.model as never,
       tier: options.model as never,
       messages: [...messages, ...extra] as ChatCompletionMessage[],
       tools,
       toolChoice,
+      reasoningEffort,
       temperature: 0.2,
       maxTokens: outputReserve,
       timeoutMs: Math.max(5_000, Math.min(45_000, remaining() - 2_000)),
@@ -228,6 +234,15 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRunResult
     if (typeof response.usage?.cost === 'number') usage.costUsd = (usage.costUsd || 0) + response.usage.cost;
     if (response.modelUsed) modelUsed = response.modelUsed;
     return response;
+  };
+
+  const modelInterrupted = (): AgentRunResult => {
+    const proposals = toolCalls.some((call) => call.kind === 'write' && !call.isError);
+    const reply = proposals
+      ? 'The AI model stopped responding partway through. A proposal was prepared and is waiting on its approval card; nothing has been applied. Ask me to continue for the rest.'
+      : 'The AI model stopped responding partway through this request. Nothing in your account was changed. Please try again.';
+    producedMessages.push({ role: 'assistant', content: reply });
+    return finish(reply, 'model_error');
   };
 
   const closing = async (reason: keyof typeof CLOSING_INSTRUCTIONS, stopReason: StopReason): Promise<AgentRunResult> => {
@@ -248,13 +263,20 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRunResult
       const reply = response.reply?.trim() || 'I could not finish this analysis. Nothing in your account was changed; ask me to continue.';
       producedMessages.push({ role: 'assistant', content: reply });
       return finish(reply, stopReason);
-    } catch {
+    } catch (error) {
+      console.warn('[Agent] Closing summary failed.', {
+        model: modelUsed,
+        reason,
+        status: error instanceof OpenRouterError ? error.status : undefined,
+      });
       const reply = 'I could not finish this analysis. Nothing in your account was changed; ask me to continue.';
       producedMessages.push({ role: 'assistant', content: reply });
       return finish(reply, 'model_error');
     }
   };
 
+  let lengthRetryUsed = false;
+  let retryWithLessReasoning = false;
   for (let step = 0; step < limits.maxModelCalls; step += 1) {
     if (remaining() < 8_000) return closing('deadline', 'deadline');
 
@@ -268,18 +290,32 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRunResult
 
     let response: OpenRouterResponse;
     try {
-      response = await callModel();
+      response = await callModel([], undefined, retryWithLessReasoning ? 'low' : undefined);
     } catch (error) {
       if (usage.modelCalls === 0 && toolCalls.length === 0) throw error;
-      const proposals = toolCalls.filter((call) => call.kind === 'write' && !call.isError).length;
-      const reply = proposals
-        ? 'The AI model stopped responding partway through. A proposal was prepared and is waiting on its approval card; nothing has been applied. Ask me to continue for the rest.'
-        : 'The AI model stopped responding partway through this request. Nothing in your account was changed. Please try again.';
-      producedMessages.push({ role: 'assistant', content: reply });
-      return finish(reply, 'model_error');
+      console.warn('[Agent] Model call failed partway through the turn.', {
+        model: modelUsed,
+        lengthRetry: retryWithLessReasoning,
+        status: error instanceof OpenRouterError ? error.status : undefined,
+      });
+      return modelInterrupted();
     }
+    retryWithLessReasoning = false;
 
     const requested = response.toolCalls || [];
+    if (!requested.length && !response.reply?.trim() && TRUNCATED_FINISH_REASONS.has(String(response.finishReason))) {
+      const canRetry = !lengthRetryUsed && step + 1 < limits.maxModelCalls && remaining() >= 8_000;
+      console.warn('[Agent] Model hit its output limit without a reply or tool calls.', {
+        model: modelUsed,
+        completionTokens: response.usage?.completionTokens,
+        retrying: canRetry,
+      });
+      if (!canRetry) return modelInterrupted();
+      // This step produced nothing to continue; retry it with the original tools available.
+      lengthRetryUsed = true;
+      retryWithLessReasoning = true;
+      continue;
+    }
     const toolCallItems =
       response.assistantMessage?.tool_calls?.length
         ? response.assistantMessage.tool_calls

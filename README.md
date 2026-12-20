@@ -29,6 +29,11 @@ It continuously monitors connected advertising accounts and can:
 
 The goal is to give a business an AI agent that can perform many of the tasks normally handled by a human performance marketer.
 
+If a model hits its output limit without returning text or requesting data, the
+agent can retry once with lower reasoning effort, within the turn's remaining
+time and model-call budget. The retry keeps the selected model and its tools;
+account changes still require approval.
+
 ## How It Works
 
 ```text

@@ -55,6 +55,7 @@ export interface OpenRouterChatOptions {
   toolChoice?: 'auto' | 'none';
   temperature?: number;
   maxTokens?: number;
+  reasoningEffort?: 'low';
   /** Abort the request after this many milliseconds. */
   timeoutMs?: number;
 }
@@ -241,6 +242,7 @@ export async function sendOpenRouterChat(options: OpenRouterChatOptions): Promis
     tool_choice: options.tools?.length && options.toolChoice ? options.toolChoice : undefined,
     temperature: options.temperature ?? 0.2,
     max_tokens: options.maxTokens ?? 2048,
+    reasoning: options.reasoningEffort ? { effort: options.reasoningEffort } : undefined,
     usage: { include: true },
   };
 
