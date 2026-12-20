@@ -16,6 +16,15 @@ const AD_CREATIVE_FIELDS: Record<string, string[]> = {
   ],
   video_responsive_ad: ['headlines', 'long_headlines', 'descriptions', 'call_to_actions', 'videos', 'companion_banners'],
   video_ad: ['video.asset', 'in_stream.action_headline', 'in_stream.action_button_label'],
+  demand_gen_video_responsive_ad: [
+    'headlines', 'long_headlines', 'descriptions', 'videos', 'logo_images', 'call_to_actions', 'business_name',
+  ],
+  demand_gen_multi_asset_ad: [
+    'headlines', 'descriptions', 'marketing_images', 'square_marketing_images', 'portrait_marketing_images',
+    'logo_images', 'business_name', 'call_to_action_text',
+  ],
+  demand_gen_carousel_ad: ['headline', 'description', 'carousel_cards', 'logo_image', 'business_name'],
+  demand_gen_product_ad: ['headline', 'description', 'logo_image'],
 };
 
 const ASSET_RESOURCE = /^customers\/\d+\/assets\/\d+$/;
@@ -108,7 +117,8 @@ export async function listCampaignCreatives(context: GoogleAdsContext, args: Rec
       adGroupId: cleanId(row.adGroup?.id), adGroupName: row.adGroup?.name, adGroupStatus: row.adGroup?.status,
       adId: cleanId(ad?.id), adName: ad?.name, adType: ad?.type, status: row.adGroupAd?.status,
       finalUrls: ad?.finalUrls,
-      creative: ad?.responsiveSearchAd ?? ad?.appAd ?? ad?.responsiveDisplayAd ?? ad?.videoResponsiveAd ?? ad?.videoAd ?? null,
+      creative: ad?.responsiveSearchAd ?? ad?.appAd ?? ad?.responsiveDisplayAd ?? ad?.videoResponsiveAd ?? ad?.videoAd
+        ?? ad?.demandGenVideoResponsiveAd ?? ad?.demandGenMultiAssetAd ?? ad?.demandGenCarouselAd ?? ad?.demandGenProductAd ?? null,
     };
   });
 
@@ -150,7 +160,7 @@ export async function listCampaignCreatives(context: GoogleAdsContext, args: Rec
     coverage: [
       'Current non-removed configuration, not proof of which assets served.',
       'Campaign assets are campaign-level links, not per-ad assets. Account and ad-group asset links are not included.',
-      ...(isPmax ? [] : ['Creative fields are included for responsive search, App, responsive display, video responsive and in-stream video ads; other ad types include metadata only. referencedAssets identifies the images and videos the ads use.']),
+      ...(isPmax ? [] : ['Creative fields are included for responsive search, App, responsive display, video, and Demand Gen (video, image, carousel and product) ads; other ad types include metadata only. referencedAssets identifies the images and videos the ads use.']),
       ...(referenceNote ? [referenceNote] : []),
       ...(referenced.size > MAX_REFERENCED_ASSETS ? [`Only the first ${MAX_REFERENCED_ASSETS} referenced media assets were resolved.`] : []),
     ],

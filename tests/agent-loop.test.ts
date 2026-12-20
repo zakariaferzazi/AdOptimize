@@ -214,6 +214,30 @@ describe('agent loop', () => {
     expect(fake.mutates()).toEqual([]);
   });
 
+  it('continues a reply cut off by the output limit instead of showing it half-finished', async () => {
+    scripted.script(
+      { ...textResponse('Countries: most clicks came from the Uni'), finishReason: 'length' },
+      (request) => {
+        expect(request.toolChoice).toBe('none');
+        const [partial, note] = request.messages.slice(-2);
+        expect(partial).toMatchObject({ role: 'assistant', content: 'Countries: most clicks came from the Uni' });
+        expect(String(note.content)).toMatch(/cut off by the length limit/);
+        return textResponse('ted Kingdom, at £1.20 CPC.');
+      }
+    );
+    const result = await runAgent(options());
+    expect(result.reply).toBe('Countries: most clicks came from the United Kingdom, at £1.20 CPC.');
+    expect(result.producedMessages).toEqual([{ role: 'assistant', content: result.reply }]);
+    expect(scripted.requests[0].maxTokens).toBe(8192);
+  });
+
+  it('says so when a reply is still cut off after continuing', async () => {
+    for (const part of ['A', 'B', 'C']) scripted.script({ ...textResponse(part), finishReason: 'length' });
+    const result = await runAgent(options());
+    expect(result.reply).toMatch(/^ABC\n\n_This reply reached its length limit/);
+    expect(result.usage.modelCalls).toBe(3);
+  });
+
   it('saves task memory alongside a finished reply without another model call', async () => {
     scripted.script(
       toolResponse(

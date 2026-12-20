@@ -3,6 +3,7 @@
 import React from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { SortableTable } from './sortable-table';
 
 interface ChatMarkdownProps {
   content: string;
@@ -67,12 +68,8 @@ export function ChatMarkdown({ content }: ChatMarkdownProps) {
               {children}
             </blockquote>
           ),
-          table: ({ children }) => (
-            <div className="my-3 overflow-x-auto rounded-xl border border-slate-200/90 bg-white">
-              <table className="w-full text-xs text-left border-collapse tabular-nums">
-                {children}
-              </table>
-            </div>
+          table: ({ node, children }) => (
+            <SortableTable node={node as never}>{children}</SortableTable>
           ),
           thead: ({ children }) => (
             <thead className="bg-slate-50/90 text-slate-800 font-semibold border-b border-slate-200">

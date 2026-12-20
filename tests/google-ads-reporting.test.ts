@@ -142,6 +142,33 @@ describe('reporting', () => {
     });
   });
 
+  it('reads Demand Gen video ad copy and resolves its YouTube video', async () => {
+    fake.account.campaigns[0].channel = 'DEMAND_GEN' as never;
+    vi.stubGlobal('fetch', async (input: unknown, init?: RequestInit) => {
+      const { query } = JSON.parse(String(init?.body)) as { query: string };
+      if (query.includes('FROM ad_group_ad ')) {
+        expect(query).toContain('ad_group_ad.ad.demand_gen_video_responsive_ad.videos');
+        return Response.json([{ results: [{
+          adGroup: { id: '201', name: 'Ad group 1', status: 'ENABLED' },
+          adGroupAd: { status: 'ENABLED', ad: { id: '9', type: 'DEMAND_GEN_VIDEO_RESPONSIVE_AD', demandGenVideoResponsiveAd: {
+            headlines: [{ text: 'Audit your ads free' }], videos: [{ asset: 'customers/1234567890/assets/31' }],
+          } } },
+        }] }]);
+      }
+      if (query.includes('FROM campaign_asset ')) return Response.json([]);
+      if (query.includes('FROM asset ')) {
+        return Response.json([{ results: [{ asset: {
+          resourceName: 'customers/1234567890/assets/31', id: '31', type: 'YOUTUBE_VIDEO',
+          youtubeVideoAsset: { youtubeVideoId: 'vid00000001', youtubeVideoTitle: 'AdOptimize demo' },
+        } }] }]);
+      }
+      return fake.fetch(input, init);
+    });
+    const result = await listCampaignCreatives(context, { campaignId: '111' }) as any;
+    expect(result.ads.items[0].creative.headlines).toEqual([{ text: 'Audit your ads free' }]);
+    expect(result.referencedAssets[0]).toMatchObject({ youtubeVideoId: 'vid00000001', youtubeVideoTitle: 'AdOptimize demo' });
+  });
+
   it('rejects invalid filters and preserves query errors rather than calling assets missing', async () => {
     await expect(listCampaignCreatives(context, { campaignId: '111', adGroupId: '1 OR 1=1' }))
       .rejects.toMatchObject({ payload: { code: 'invalid_argument' } });

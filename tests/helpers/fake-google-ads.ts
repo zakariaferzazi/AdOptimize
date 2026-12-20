@@ -381,6 +381,15 @@ export class FakeGoogleAds {
     if (from === 'customer' && /WHERE[\s\S]*\b(campaign|ad_group)\./i.test(query)) {
       throw new Error("PROHIBITED_RESOURCE_TYPE_IN_WHERE_CLAUSE: Cannot filter on fields from the following resource: 'CAMPAIGN'.");
     }
+    if (from === 'user_location_view') {
+      const select = /SELECT([\s\S]*?)\bFROM\b/i.exec(query)?.[1] || '';
+      const where = /\bWHERE\b([\s\S]*?)(?:\bORDER BY\b|\bLIMIT\b|$)/i.exec(query)?.[1] || '';
+      for (const field of where.match(/\b(?:campaign|ad_group)\.\w+/g) || []) {
+        if (!select.includes(field)) {
+          throw new Error(`EXPECTED_REFERENCED_FIELD_IN_SELECT_CLAUSE: The following field must be present in SELECT clause: '${field}'.`);
+        }
+      }
+    }
 
     switch (from) {
       case 'user_location_view':

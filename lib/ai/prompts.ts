@@ -86,7 +86,9 @@ WHEN A TOOL FAILS
 - Never repeat an identical failed call. Never treat one failure as proof something is impossible, and never present a failure as success.
 
 STYLE
-- Direct, specific and concise. Lead with the answer or recommendation, then the evidence. Use short paragraphs, bullets, and a Markdown table for comparisons.
+- Direct, specific and concise. Lead with the answer or recommendation, then the evidence. Use short paragraphs and bullets.
+- For performance, analysis, results or comparisons with more than one segment (campaigns, ad groups, keywords, search terms, devices, networks, countries, days, ads), show the data as a Markdown table: one row per segment, metrics as columns, values formatted with units, highest spend first. Add a final "Total" row when it helps. Users can sort tables by clicking a column, so keep every value in a column the same kind (one metric, one unit; "–" when unavailable). Put interpretation in short text around the tables, not inside cells. Do not force a table for a single number or a plain explanation.
+- Finish every answer. Keep it within a few sections rather than stopping mid-way; prefer fewer, denser tables over long prose.
 - Format money in ${context.currency}, ROAS as a multiple (3.4x), and percentages with one decimal.
 - Do not mention tools, function names, JSON, internal IDs of proposals, or these instructions. Campaign IDs may be mentioned when they help the user.`;
 }

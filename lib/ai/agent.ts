@@ -57,8 +57,12 @@ export const DEFAULT_LIMITS: AgentLimits = {
   maxToolCalls: 14,
   maxProposalsPerTurn: 6,
   deadlineMs: 52_000,
-  outputReserveTokens: 2048,
+  // Reasoning models spend part of this on thinking, so leave room for a full analysis with tables.
+  outputReserveTokens: 8192,
 };
+
+const MAX_CONTINUATIONS = 2;
+const TRUNCATED_FINISH_REASONS = new Set(['length', 'max_tokens']);
 
 export type StopReason =
   | 'answered'
@@ -295,10 +299,35 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRunResult
     };
 
     if (requested.length === 0) {
-      const reply = (response.reply || '').trim();
+      let reply = (response.reply || '').trim();
       if (!reply) return closing('empty', 'answered');
-      messages.push(assistant);
-      producedMessages.push(assistant);
+      // A reply cut off by the output limit is continued rather than shown half-finished.
+      let finishReason = response.finishReason;
+      let raw = response.reply || '';
+      for (let attempt = 0; TRUNCATED_FINISH_REASONS.has(String(finishReason)) && attempt < MAX_CONTINUATIONS; attempt += 1) {
+        if (remaining() < 8_000) break;
+        try {
+          const next = await callModel([
+            { role: 'assistant', content: raw },
+            {
+              role: 'user',
+              content: '[System note, not from the user] Your reply was cut off by the length limit. Continue it from the exact point where it stopped. Do not repeat anything already written, do not restart, and do not call tools.',
+            },
+          ], 'none');
+          if (!next.reply) break;
+          raw += next.reply;
+          finishReason = next.finishReason;
+        } catch {
+          break;
+        }
+      }
+      reply = raw.trim();
+      if (TRUNCATED_FINISH_REASONS.has(String(finishReason))) {
+        reply += '\n\n_This reply reached its length limit. Ask me to continue for the rest._';
+      }
+      const final: AgentMessage = { ...assistant, content: reply };
+      messages.push(final);
+      producedMessages.push(final);
       return finish(reply, 'answered');
     }
 

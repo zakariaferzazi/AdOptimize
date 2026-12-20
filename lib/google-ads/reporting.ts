@@ -406,7 +406,11 @@ async function aggregate(
   const fields = [...source.idFields, ...(segmentField ? [segmentField] : []), METRIC_FIELDS].join(', ');
   const where = [dateFilter(range), ...filters].join(' AND ');
   const from = breakdown === 'country' ? 'user_location_view' : source.from;
-  const rows = await runGaql(context, `SELECT ${fields} FROM ${from} WHERE ${where}`);
+  // user_location_view is segmented by campaign, so every campaign field used in WHERE must also be selected.
+  const selected = from === 'user_location_view' && filters.some((filter) => filter.startsWith('campaign.status'))
+    ? `campaign.status, ${fields}`
+    : fields;
+  const rows = await runGaql(context, `SELECT ${selected} FROM ${from} WHERE ${where}`);
 
   const groups = new Map<string, { entity: Record<string, unknown>; segment?: string; totals: Totals }>();
   const overall = emptyTotals();

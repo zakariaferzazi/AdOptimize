@@ -119,8 +119,9 @@ server has no messages for that conversation.
 
 The marketing agent can read campaign ad groups, ads and configured creative
 assets from the connected Google Ads account. This includes responsive search,
-App, responsive display, video responsive and in-stream video ad creative
-fields, the images and YouTube videos those ads use, Performance Max
+App, responsive display, video responsive, in-stream video and Demand Gen
+(video, image, carousel and product) ad creative fields, the images and YouTube
+videos those ads use, Performance Max
 asset-group links, and campaign-level asset links. Other ad types return ad
 metadata. These reads show what's configured, not which creative combinations
 served. They do not change ads or bypass proposal approval.
@@ -130,6 +131,12 @@ users' country. Rolling periods (last 7/14/30/90 days, and the default) cover
 those complete days plus today so far in the account time zone, so today's
 spend is never missed; reports, audits and the dashboard keep the Google Ads
 convention of complete days ending yesterday.
+
+Agent replies present multi-segment performance data as tables. Every chat
+table can be sorted by clicking a column header: highest value first, then
+lowest first, then the original order; empty values and "Total" rows stay at
+the bottom. A reply that hits the model's output limit is continued
+automatically (up to twice) instead of stopping mid-sentence.
 
 ## Google Ads audit
 
