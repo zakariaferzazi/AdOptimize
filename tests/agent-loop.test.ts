@@ -299,6 +299,26 @@ describe('agent loop', () => {
     expect(result.usage.modelCalls).toBe(3);
   });
 
+  it('sends older turns condensed while keeping their answers and recent tool results', async () => {
+    const turn = (index: number): any[] => [
+      { role: 'user', content: `Question ${index}` },
+      { role: 'assistant', content: null, tool_calls: [{ id: `old-${index}`, type: 'function', function: { name: 'list_keywords', arguments: '{}' } }] },
+      { role: 'tool', tool_call_id: `old-${index}`, name: 'list_keywords', content: JSON.stringify({ marker: `PAYLOAD_${index}` }) },
+      { role: 'assistant', content: `Answer ${index}` },
+    ];
+    const history = [...turn(1), ...turn(2), ...turn(3), { role: 'user', content: 'What did you say first?' }];
+    const before = JSON.stringify(history);
+    scripted.script(textResponse('You first said Answer 1.'));
+    await runAgent(options({ history, ads: { ...options().ads, timeZone: 'UTC' } }));
+
+    const sent = JSON.stringify(scripted.requests[0].messages);
+    expect(sent).not.toContain('PAYLOAD_1');
+    expect(sent).toContain('Answer 1');
+    expect(sent).toContain('PAYLOAD_2');
+    expect(sent).toContain('PAYLOAD_3');
+    expect(JSON.stringify(history)).toBe(before);
+  });
+
   it('saves task memory alongside a finished reply without another model call', async () => {
     scripted.script(
       toolResponse(

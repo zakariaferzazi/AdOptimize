@@ -12,6 +12,7 @@ import { stableSerialize } from './proposals';
 import { computeBudget, CONTEXT_FULL_MESSAGE, estimateTokens, type BudgetBreakdown } from './context-budget';
 import { buildSystemPrompt } from './prompts';
 import { noteResources, type AgentState } from './agent-state';
+import { compactHistory, DEFAULT_COMPACTION, type CompactionOptions } from './history-compaction';
 import { executeTool, getToolDefinitions, getToolKind, type ToolKind, type ToolRuntime } from './tools';
 
 /**
@@ -22,8 +23,10 @@ import { executeTool, getToolDefinitions, getToolKind, type ToolKind, type ToolR
  * returns structured results as real `tool` messages, and enforces the limits
  * that keep cost and latency predictable: a bounded number of model calls and
  * tool calls, a wall-clock deadline, a full-context budget, and suppression of
- * identical repeated calls within a turn. History is never truncated or
- * summarised; if it no longer fits, the user is asked to start a new chat.
+ * identical repeated calls within a turn. The stored transcript is never
+ * modified; older turns are condensed in the request (see history-compaction)
+ * to keep cost bounded. If even that no longer fits, the user is asked to
+ * start a new chat.
  */
 
 export interface AgentMessage {
@@ -96,6 +99,8 @@ export interface AgentRunOptions {
   saveProposal?: ToolRuntime['saveProposal'];
   onToolCall?: (record: AgentToolCallRecord) => void;
   limits?: Partial<AgentLimits>;
+  /** Set to false to send the full transcript verbatim. */
+  compaction?: Partial<CompactionOptions> | false;
   now?: Date;
 }
 
@@ -168,7 +173,10 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRunResult
     state,
   });
 
-  const messages: AgentMessage[] = [{ role: 'system', content: systemPrompt }, ...options.history];
+  const history = options.compaction === false
+    ? options.history
+    : compactHistory(options.history, { ...DEFAULT_COMPACTION, ...options.compaction }).messages;
+  const messages: AgentMessage[] = [{ role: 'system', content: systemPrompt }, ...history];
   const budgetFor = (list: AgentMessage[]) =>
     computeBudget({
       systemPrompt: '',
@@ -192,7 +200,7 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRunResult
   const callCache = new Map<string, { payload: unknown; isError: boolean }>();
   let proposalsThisTurn = 0;
   let budget = budgetFor(messages);
-  const fixedPromptTokens = budgetFor([messages[0], ...options.history.slice(-1)]).historyTokens;
+  const fixedPromptTokens = budgetFor([messages[0], ...history.slice(-1)]).historyTokens;
   let modelUsed = modelName;
 
   const finish = (reply: string, stopReason: StopReason, contextFull = false): AgentRunResult => {

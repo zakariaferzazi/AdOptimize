@@ -3,8 +3,9 @@
  *
  * The budget covers everything actually sent to the model: system
  * instructions, tool definitions, the full chronological history, prior tool
- * results, and the reserved output window. History is never truncated; when the
- * budget is exhausted the caller must ask the user to start a new chat.
+ * results, and the reserved output window. The stored transcript is never
+ * truncated; when the budget is exhausted the caller must ask the user to start
+ * a new chat.
  */
 
 export interface BudgetInput {
@@ -63,4 +64,4 @@ export function computeBudget(input: BudgetInput): BudgetBreakdown {
 }
 
 export const CONTEXT_FULL_MESSAGE =
-  'This conversation has reached the context limit for the selected model. I have not removed or summarised any earlier messages. Please start a new chat to continue with full context.';
+  'This conversation has reached the context limit for the selected model. Your earlier messages are still saved in this chat. Please start a new chat to continue.';
