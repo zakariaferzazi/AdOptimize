@@ -56,6 +56,32 @@ describe('agent loop', () => {
     expect(result.usage).toMatchObject({ modelCalls: 1, toolCalls: 0, googleAdsRequests: 0 });
     expect(result.stopReason).toBe('answered');
     expect(fake.requests).toHaveLength(0);
+    expect(scripted.requests[0].cachePrompt).toBe(false);
+  });
+
+  it('reuses an unchanged long transcript across turns and records cache usage without losing tool results', async () => {
+    const history: AgentRunOptions['history'] = [
+      { role: 'user', content: 'Review my search terms.' },
+      { role: 'assistant', tool_calls: [{ id: 'old', type: 'function', function: { name: 'get_search_terms', arguments: '{}' } }] },
+      { role: 'tool', name: 'get_search_terms', tool_call_id: 'old', content: JSON.stringify({ rows: Array.from({ length: 400 }, (_, index) => ({ term: `search phrase ${index}`, clicks: index })) }) },
+      { role: 'assistant', content: 'I reviewed the search terms.' },
+      { role: 'user', content: 'What did the last search term show?' },
+    ];
+    const input = options({ model: 'claude', history, ads: { ...options().ads, timeZone: 'UTC' } });
+    scripted.script(
+      { ...textResponse('Search phrase 399 had 399 clicks.'), usage: { promptTokens: 6000, cacheWritePromptTokens: 6000, cost: 0.01 } },
+      { ...textResponse('That was search phrase 399.'), usage: { promptTokens: 6100, cachedPromptTokens: 6000, cacheWritePromptTokens: 100, cost: 0.003 } },
+    );
+    const first = await runAgent(input);
+    const nextHistory = [...history, ...first.producedMessages, { role: 'user' as const, content: 'What was its name again?' }];
+    const next = await runAgent({ ...input, history: nextHistory });
+    const [initial, followUp] = scripted.requests;
+    expect(initial.cachePrompt).toBe(true);
+    expect(followUp.cachePrompt).toBe(true);
+    expect(followUp.messages.slice(0, initial.messages.length)).toEqual(initial.messages);
+    expect(followUp.messages.slice(1)).toEqual(nextHistory);
+    expect(first.usage.cacheWritePromptTokens).toBe(6000);
+    expect(next.usage).toMatchObject({ cachedPromptTokens: 6000, cacheWritePromptTokens: 100, costUsd: 0.003 });
   });
 
   it('dates the prompt and TODAY reads in the account time zone, not UTC', async () => {
@@ -370,10 +396,17 @@ describe('agent loop', () => {
   });
 
   it('sums usage across every model call', async () => {
-    scripted.script(toolResponse([{ name: 'list_campaigns', args: {} }]), textResponse('ok'));
+    const tool = toolResponse([{ name: 'list_campaigns', args: {} }]);
+    const answer = textResponse('ok');
+    scripted.script(
+      { ...tool, usage: { ...tool.usage, cachedPromptTokens: 100, cacheWritePromptTokens: 200 } },
+      { ...answer, usage: { ...answer.usage, cachedPromptTokens: 400, cacheWritePromptTokens: 300 } },
+    );
     const result = await runAgent(options());
     expect(result.usage.promptTokens).toBe(2000);
     expect(result.usage.completionTokens).toBe(150);
+    expect(result.usage.cachedPromptTokens).toBe(500);
+    expect(result.usage.cacheWritePromptTokens).toBe(500);
     expect(result.usage.costUsd).toBeCloseTo(0.002);
     expect(result.usage.googleAdsRequests).toBeGreaterThan(0);
   });

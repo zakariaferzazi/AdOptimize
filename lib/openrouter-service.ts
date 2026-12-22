@@ -56,6 +56,7 @@ export interface OpenRouterChatOptions {
   temperature?: number;
   maxTokens?: number;
   reasoningEffort?: 'low';
+  cachePrompt?: boolean;
   /** Abort the request after this many milliseconds. */
   timeoutMs?: number;
 }
@@ -72,6 +73,8 @@ export interface OpenRouterUsage {
   promptTokens?: number;
   completionTokens?: number;
   totalTokens?: number;
+  cachedPromptTokens?: number;
+  cacheWritePromptTokens?: number;
   /** Billed cost in USD as reported by OpenRouter. */
   cost?: number;
 }
@@ -243,6 +246,9 @@ export async function sendOpenRouterChat(options: OpenRouterChatOptions): Promis
     temperature: options.temperature ?? 0.2,
     max_tokens: options.maxTokens ?? 2048,
     reasoning: options.reasoningEffort ? { effort: options.reasoningEffort } : undefined,
+    cache_control: options.cachePrompt && /^~?anthropic\/claude-/i.test(targetModel)
+      ? { type: 'ephemeral' }
+      : undefined,
     usage: { include: true },
   };
 
@@ -300,6 +306,8 @@ export async function sendOpenRouterChat(options: OpenRouterChatOptions): Promis
           promptTokens: data.usage.prompt_tokens,
           completionTokens: data.usage.completion_tokens,
           totalTokens: data.usage.total_tokens,
+          cachedPromptTokens: data.usage.prompt_tokens_details?.cached_tokens,
+          cacheWritePromptTokens: data.usage.prompt_tokens_details?.cache_write_tokens,
           cost: typeof data.usage.cost === 'number' ? data.usage.cost : undefined,
         }
       : undefined,

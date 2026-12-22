@@ -34,6 +34,15 @@ agent can retry once with lower reasoning effort, within the turn's remaining
 time and model-call budget. The retry keeps the selected model and its tools;
 account changes still require approval.
 
+Long chats keep their full transcript, including earlier Google Ads tool
+results. When prior messages and tool results reach roughly 4,096 tokens, the
+agent requests OpenRouter's short-lived prompt cache for Claude. A warm cache
+discounts repeated input without dropping or summarizing any history. A cold
+cache can cost more to write, and a changed prefix or expired cache may miss.
+Other models keep their provider's default caching behavior. The chat API's
+`usage` records cache-read and cache-write prompt tokens when reported, alongside
+the billed cost. Caching does not extend the model's context window.
+
 ## How It Works
 
 ```text

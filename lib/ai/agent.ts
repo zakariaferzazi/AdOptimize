@@ -64,6 +64,7 @@ export const DEFAULT_LIMITS: AgentLimits = {
 
 const MAX_CONTINUATIONS = 2;
 const TRUNCATED_FINISH_REASONS = new Set(['length', 'max_tokens']);
+const CACHEABLE_HISTORY_MIN_TOKENS = 4_096;
 
 export type StopReason =
   | 'answered'
@@ -81,6 +82,8 @@ export interface AgentUsage {
   googleAdsRequests: number;
   googleAdsCacheHits: number;
   promptTokens: number;
+  cachedPromptTokens?: number;
+  cacheWritePromptTokens?: number;
   completionTokens: number;
   costUsd?: number;
 }
@@ -189,6 +192,7 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRunResult
   const callCache = new Map<string, { payload: unknown; isError: boolean }>();
   let proposalsThisTurn = 0;
   let budget = budgetFor(messages);
+  const fixedPromptTokens = budgetFor([messages[0], ...options.history.slice(-1)]).historyTokens;
   let modelUsed = modelName;
 
   const finish = (reply: string, stopReason: StopReason, contextFull = false): AgentRunResult => {
@@ -224,12 +228,21 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRunResult
       tools,
       toolChoice,
       reasoningEffort,
+      // Avoid paid cache writes for short transcripts and one-off recovery prompts.
+      cachePrompt: !toolChoice && !reasoningEffort &&
+        budget.historyTokens - fixedPromptTokens >= CACHEABLE_HISTORY_MIN_TOKENS,
       temperature: 0.2,
       maxTokens: outputReserve,
       timeoutMs: Math.max(5_000, Math.min(45_000, remaining() - 2_000)),
     });
     usage.modelCalls += 1;
     usage.promptTokens += response.usage?.promptTokens || 0;
+    if (typeof response.usage?.cachedPromptTokens === 'number') {
+      usage.cachedPromptTokens = (usage.cachedPromptTokens ?? 0) + response.usage.cachedPromptTokens;
+    }
+    if (typeof response.usage?.cacheWritePromptTokens === 'number') {
+      usage.cacheWritePromptTokens = (usage.cacheWritePromptTokens ?? 0) + response.usage.cacheWritePromptTokens;
+    }
     usage.completionTokens += response.usage?.completionTokens || 0;
     if (typeof response.usage?.cost === 'number') usage.costUsd = (usage.costUsd || 0) + response.usage.cost;
     if (response.modelUsed) modelUsed = response.modelUsed;
