@@ -134,7 +134,6 @@ export function AiChatView({
   const [failedAttempt, setFailedAttempt] = useState<FailedAttempt | null>(null);
   const [executingProposalId, setExecutingProposalId] = useState<string | null>(null);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
-  const [showMoreSuggestions, setShowMoreSuggestions] = useState(false);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const isHistoryBusy = isHistoryLoading || isConversationLoading || isHistoryMutating;
@@ -1430,90 +1429,15 @@ export function AiChatView({
               </div>
             )}
 
-            {/* Empty / Initial Welcome Canvas */}
+            {/* Empty / Initial Welcome */}
             {isInitialState && !isLoading && !isHistoryBusy ? (
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.22 }}
-                className="py-6 sm:py-10 space-y-7"
+                className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_2px_12px_rgba(15,23,42,0.035)] px-4 sm:px-5 py-4"
               >
-                <div className="text-center space-y-2.5 max-w-xl mx-auto">
-                  <AgentIcon className="w-12 h-12 rounded-2xl mx-auto mb-3" />
-                  <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-950 [text-wrap:balance]">
-                    What would you like to investigate?
-                  </h3>
-                  <p className="text-sm text-slate-600 leading-relaxed">
-                    Diagnose wasted ad spend, compare period deltas, inspect search terms, or prepare Google Ads updates with explicit approval before any change runs.
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between px-0.5">
-                    <span className="text-xs font-semibold text-slate-500">
-                      Suggested Starting Points
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowMoreSuggestions((p) => !p)}
-                      className="text-xs text-[#B45309] hover:text-[#92400E] font-semibold cursor-pointer"
-                    >
-                      {showMoreSuggestions ? 'Show fewer' : 'More prompts'}
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {primarySuggestions.map((item, idx) => {
-                      const Icon = item.icon;
-                      return (
-                        <button
-                          type="button"
-                          key={idx}
-                          onClick={() => void handleSendMessage(item.prompt)}
-                          className="p-4 bg-white hover:border-[#6D28D9] border border-slate-200/85 rounded-2xl text-left transition-all cursor-pointer group flex items-start gap-3 shadow-[0_1px_4px_rgba(15,23,42,0.03)]"
-                        >
-                          <div className="p-2 rounded-xl bg-[#FFFBEB] text-[#B45309] group-hover:bg-[#6D28D9] group-hover:text-white transition-colors shrink-0">
-                            <Icon className="w-4 h-4" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-slate-950">{item.label}</div>
-                            <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
-                              {item.subtitle}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <AnimatePresence>
-                    {showMoreSuggestions && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 overflow-hidden"
-                      >
-                        {secondarySuggestions.map((item, idx) => {
-                          const Icon = item.icon;
-                          return (
-                            <button
-                              type="button"
-                              key={idx}
-                              onClick={() => void handleSendMessage(item.prompt)}
-                              className="p-3 bg-white hover:bg-slate-50 border border-slate-200/85 hover:border-slate-300 rounded-xl text-left transition-colors cursor-pointer flex items-center gap-2 shadow-2xs"
-                            >
-                              <Icon className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                              <span className="text-xs font-medium text-slate-800 truncate">
-                                {item.label}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+                <ChatMarkdown content={WELCOME_TEXT} />
               </motion.div>
             ) : (
               /* Active Conversation Thread */
