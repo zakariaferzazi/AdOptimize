@@ -1050,7 +1050,6 @@ export function AiChatView({
   };
 
   const hasUserMessages = messages.some((m) => m.role === 'user');
-  const isInitialState = !hasUserMessages;
   const isConnectedAccount = Boolean(
     account?.isConnected && account.clientCustomerId !== 'Not Connected'
   );
@@ -1069,6 +1068,9 @@ export function AiChatView({
     const base = messages.filter(
       (m) => !(m.id.startsWith('welcome') && hasUserMessages && m.content === WELCOME_TEXT)
     );
+    if (messages.length === 0 && !isHistoryBusy && !isLoading) {
+      base.push({ id: 'welcome-initial', role: 'assistant', content: WELCOME_TEXT, timestamp: '' });
+    }
     const term = searchQuery.trim().toLowerCase();
     if (!term) return base;
     return base.filter(
@@ -1077,7 +1079,7 @@ export function AiChatView({
         m.actionProposal?.campaignName?.toLowerCase().includes(term) ||
         m.actionProposal?.proposedChanges?.toLowerCase().includes(term)
     );
-  }, [messages, hasUserMessages, searchQuery]);
+  }, [messages, hasUserMessages, isHistoryBusy, isLoading, searchQuery]);
 
   const canRegenerate =
     hasUserMessages &&
@@ -1429,22 +1431,12 @@ export function AiChatView({
               </div>
             )}
 
-            {/* Empty / Initial Welcome */}
-            {isInitialState && !isLoading && !isHistoryBusy ? (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22 }}
-                className="bg-white rounded-2xl border border-slate-200/85 shadow-[0_2px_12px_rgba(15,23,42,0.035)] px-4 sm:px-5 py-4"
-              >
-                <ChatMarkdown content={WELCOME_TEXT} />
-              </motion.div>
-            ) : (
-              /* Active Conversation Thread */
-              visibleMessages.map((message) => {
+            {/* Conversation Thread */}
+            {visibleMessages.map((message) => {
                 const isUser = message.role === 'user';
+                const isWelcome = message.id.startsWith('welcome') && message.content === WELCOME_TEXT;
                 const modelName = message.modelUsed?.toLowerCase();
-                const modelMeta = modelName === 'claude' || modelName === 'chatgpt' || modelName === 'gemini'
+                const modelMeta = isWelcome ? ActiveModelMeta : modelName === 'claude' || modelName === 'chatgpt' || modelName === 'gemini'
                   ? aiModelDetails[modelName]
                   : null;
                 const MsgIcon = modelMeta?.icon || AgentIcon;
@@ -1478,7 +1470,7 @@ export function AiChatView({
                                 <MsgIcon className="w-4 h-4" />
                               </div>
                               <span className="text-xs font-semibold text-slate-900 truncate">
-                                {message.modelUsed || ActiveModelMeta.label}
+                                {isWelcome ? ActiveModelMeta.label : message.modelUsed || ActiveModelMeta.label}
                               </span>
                             </div>
                             <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
@@ -1768,8 +1760,7 @@ export function AiChatView({
                     )}
                   </motion.div>
                 );
-              })
-            )}
+              })}
 
             {/* 3. Modern AI Thinking & Reasoning Loading Indicator */}
             <AnimatePresence>

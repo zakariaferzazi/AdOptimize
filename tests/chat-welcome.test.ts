@@ -35,6 +35,9 @@ describe('new chat welcome', () => {
     expect(html).toContain('Hi! I can help you understand your campaign performance');
     expect(html).toContain('Ask a question, investigate a campaign');
     expect(html).toContain('What would you like to investigate?');
+    expect(html.match(/Your Google Ads Assistant/g)).toHaveLength(1);
+    expect(html).toMatch(/Claude<\/span>[\s\S]*Your Google Ads Assistant/);
+    expect(html).toContain('title="Copy response"');
     expect(html).not.toContain('Suggested Starting Points');
     expect(html).not.toContain('Diagnose wasted ad spend, compare period deltas');
   });
