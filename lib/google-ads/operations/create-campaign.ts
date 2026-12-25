@@ -681,6 +681,7 @@ export const createCampaign: OperationDescriptor = {
               campaign,
               name: group.name,
               status: 'ENABLED',
+              audienceSetting: { useAudienceGrouped: true },
               demandGenAdGroupSettings: { channelControls: demandGenChannelControls(args.demandGenChannels as string[]) },
             },
           },

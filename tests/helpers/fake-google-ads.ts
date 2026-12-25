@@ -45,6 +45,8 @@ export interface FakeAdGroup {
   name: string;
   status: 'ENABLED' | 'PAUSED' | 'REMOVED';
   cpcBidMicros?: number;
+  groupedAudience?: boolean;
+  optimizedTargeting?: boolean;
   metrics: FakeMetrics;
 }
 
@@ -95,6 +97,8 @@ export interface FakeAccount {
   assets?: Array<{ id: string; name: string; type: string; width?: number; height?: number; youtubeVideoId?: string; data?: string }>;
   campaignLanguages?: Array<{ campaignId: string; languageConstant: string }>;
   adGroupSettings?: Record<string, unknown>;
+  audiences?: Array<{ id: string; name: string; description?: string }>;
+  audienceCriteria?: Array<{ adGroupId: string; criterionId: string; audience: string; status: string }>;
   ads?: Array<{ adGroupId: string; ad: Record<string, any> }>;
 }
 
@@ -472,13 +476,29 @@ export class FakeGoogleAds {
           .map((group) => {
             const campaign = campaignById(group.campaignId)!;
             return {
-              campaign: { id: campaign.id, name: campaign.name, biddingStrategyType: campaign.bidding, advertisingChannelType: campaign.channel },
-              adGroup: { id: group.id, name: group.name, status: group.status, type: 'SEARCH_STANDARD', cpcBidMicros: enc(group.cpcBidMicros) },
+              campaign: { id: campaign.id, name: campaign.name, status: campaign.status, biddingStrategyType: campaign.bidding, advertisingChannelType: campaign.channel },
+              adGroup: {
+                id: group.id, name: group.name, status: group.status, type: 'SEARCH_STANDARD', cpcBidMicros: enc(group.cpcBidMicros),
+                audienceSetting: { useAudienceGrouped: group.groupedAudience },
+                optimizedTargetingEnabled: group.optimizedTargeting,
+                demandGenAdGroupSettings: account.adGroupSettings?.[group.id],
+              },
               metrics: metricRow(group.metrics),
             };
           });
+      case 'audience': {
+        const audienceId = idFilter(query, 'audience.id');
+        return (account.audiences || []).filter((audience) => !audienceId || audience.id === audienceId).map((audience) => ({
+          audience: { ...audience, resourceName: `customers/${cid}/audiences/${audience.id}` },
+        }));
+      }
       case 'ad_group_criterion':
       case 'keyword_view': {
+        if (/ad_group_criterion\.type = 'AUDIENCE'/.test(query)) {
+          return (account.audienceCriteria || []).filter((item) => item.adGroupId === adGroupId && item.status !== 'REMOVED').map((item) => ({
+            adGroupCriterion: { resourceName: `customers/${cid}/adGroupCriteria/${item.adGroupId}~${item.criterionId}`, audience: { audience: item.audience }, status: item.status },
+          }));
+        }
         const negative = /negative = TRUE/.test(query) ? true : /negative = FALSE/.test(query) ? false : undefined;
         const criterionId = idFilter(query, 'ad_group_criterion.criterion_id');
         return account.keywords
@@ -712,6 +732,13 @@ export class FakeGoogleAds {
         });
         responses.push({ campaignResult: { resourceName: `customers/${cid}/campaigns/${id}` } });
       } else if (kind === 'adGroupOperation') {
+        if (value.update) {
+          const id = this.idFromResource(value.update.resourceName);
+          const controls = value.update.demandGenAdGroupSettings.channelControls;
+          this.account.adGroupSettings![id] = { channelControls: { ...controls, channelConfig: controls.selectedChannels ? 'SELECTED_CHANNELS' : 'CHANNEL_STRATEGY' } };
+          responses.push({ adGroupResult: { resourceName: value.update.resourceName } });
+          continue;
+        }
         const create = value.create;
         const id = String(this.nextId++);
         temp.set(create.resourceName, `customers/${cid}/adGroups/${id}`);
@@ -721,9 +748,13 @@ export class FakeGoogleAds {
           name: create.name,
           status: create.status,
           cpcBidMicros: create.cpcBidMicros ? Number(create.cpcBidMicros) : undefined,
+          groupedAudience: create.audienceSetting?.useAudienceGrouped,
           metrics: metrics(0, 0, 0),
         });
-        if (create.demandGenAdGroupSettings) this.account.adGroupSettings![id] = create.demandGenAdGroupSettings;
+        if (create.demandGenAdGroupSettings) {
+          const controls = create.demandGenAdGroupSettings.channelControls;
+          this.account.adGroupSettings![id] = { channelControls: { ...controls, channelConfig: controls.selectedChannels ? 'SELECTED_CHANNELS' : 'CHANNEL_STRATEGY' } };
+        }
         responses.push({ adGroupResult: { resourceName: `customers/${cid}/adGroups/${id}` } });
       } else if (kind === 'assetOperation') {
         const create = value.create;
@@ -740,7 +771,23 @@ export class FakeGoogleAds {
         responses.push({ assetResult: { resourceName: `customers/${cid}/assets/${id}` } });
       } else if (kind === 'adGroupCriterionOperation') {
         const create = value.create;
+        const resource = value.remove || value.update?.resourceName;
+        if (resource) {
+          const [groupId, criterionId] = this.idFromResource(resource).split('~');
+          const criterion = this.account.audienceCriteria?.find((item) => item.adGroupId === groupId && item.criterionId === criterionId);
+          if (!criterion) throw new Error('AUDIENCE_CRITERION_NOT_FOUND');
+          criterion.status = value.remove ? 'REMOVED' : value.update.status;
+          responses.push({ adGroupCriterionResult: { resourceName: resource } });
+          continue;
+        }
         const id = String(this.nextId++);
+        if (create.audience) {
+          const adGroupId = this.idFromResource(real(create.adGroup));
+          if (!this.account.adGroups.find((group) => group.id === adGroupId)?.groupedAudience) throw new Error('GROUPED_AUDIENCE_REQUIRED');
+          (this.account.audienceCriteria ??= []).push({ adGroupId, criterionId: id, status: create.status, audience: create.audience.audience });
+          responses.push({ adGroupCriterionResult: { resourceName: `customers/${cid}/adGroupCriteria/${adGroupId}~${id}` } });
+          continue;
+        }
         this.account.keywords.push({
           adGroupId: this.idFromResource(real(create.adGroup)),
           criterionId: id,

@@ -19,7 +19,7 @@ export const DEMAND_GEN_CHANNELS = [
 
 export const DEFAULT_DEMAND_GEN_CHANNELS = ['YOUTUBE_IN_STREAM', 'YOUTUBE_IN_FEED', 'YOUTUBE_SHORTS'];
 
-const CHANNEL_FIELDS: Record<string, string> = {
+export const DEMAND_GEN_CHANNEL_FIELDS = {
   YOUTUBE_IN_STREAM: 'youtubeInStream',
   YOUTUBE_IN_FEED: 'youtubeInFeed',
   YOUTUBE_SHORTS: 'youtubeShorts',
@@ -27,13 +27,13 @@ const CHANNEL_FIELDS: Record<string, string> = {
   GMAIL: 'gmail',
   DISPLAY: 'display',
   MAPS: 'maps',
-};
+} satisfies Record<(typeof DEMAND_GEN_CHANNELS)[number], string>;
 
 /** Ad group channel controls: every channel → ALL_CHANNELS, otherwise explicit flags. */
 export function demandGenChannelControls(channels: string[]): Record<string, unknown> {
   if (DEMAND_GEN_CHANNELS.every((channel) => channels.includes(channel))) return { channelStrategy: 'ALL_CHANNELS' };
   return {
-    selectedChannels: Object.fromEntries(DEMAND_GEN_CHANNELS.map((channel) => [CHANNEL_FIELDS[channel], channels.includes(channel)])),
+    selectedChannels: Object.fromEntries(DEMAND_GEN_CHANNELS.map((channel) => [DEMAND_GEN_CHANNEL_FIELDS[channel], channels.includes(channel)])),
   };
 }
 

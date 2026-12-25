@@ -328,7 +328,10 @@ export const updateCampaignNetworks: OperationDescriptor = {
   async prepare(args, context) {
     const state = await loadCampaignForWrite(args, context);
     if (state.channel !== 'SEARCH') {
-      throw unsupported(`Network settings can only be edited on Search campaigns; "${state.name}" is ${humanize(state.channel)}.`);
+      throw unsupported(
+        `Network settings can only be edited on Search campaigns; "${state.name}" is ${humanize(state.channel)}.`,
+        state.channel === 'DEMAND_GEN' ? 'Use list_ad_groups, get_demand_gen_targeting, and update_demand_gen_targeting for this campaign’s placement controls.' : undefined,
+      );
     }
     const changes: string[] = [];
     const normalized: Record<string, unknown> = { campaignId: state.campaignId };

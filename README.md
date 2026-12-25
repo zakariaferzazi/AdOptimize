@@ -39,6 +39,16 @@ to their countries. The Google Ads API cannot create classic Video campaigns, an
 Search campaigns cannot get new language targeting. Every change still requires
 approval.
 
+For existing Demand Gen ad groups, the agent can inspect and change channel
+controls (including YouTube in-stream, in-feed and Shorts) without changing
+delivery status. It can attach or replace a saved account audience when grouped
+audiences were enabled at ad-group creation; newly created Demand Gen ad groups
+enable that setting. Google Ads does not allow it to be enabled on an existing
+ad group. The agent validates targeting proposals before approval and reads the
+settings back after execution. It does not create custom segments, clone legacy
+ad groups, or edit site/video placement exclusions. Performance Max, Shopping
+and Display campaign creation are not currently supported.
+
 If a model hits its output limit without returning text or requesting data, the
 agent can retry once with lower reasoning effort, within the turn's remaining
 time and model-call budget. The retry keeps the selected model and its tools;

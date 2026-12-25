@@ -2,6 +2,7 @@ import type { ToolDefinition } from '@/lib/openrouter-service';
 import { accountToday, DATE_PRESETS, type GoogleAdsContext } from '@/lib/google-ads/gaql';
 import { searchLocations } from '@/lib/google-ads/geo';
 import { listCampaignCreatives } from '@/lib/google-ads/creatives';
+import { getDemandGenTargeting } from '@/lib/google-ads/operations/demand-gen-targeting';
 import {
   getCampaignDetails,
   getAccountInfo,
@@ -198,6 +199,21 @@ const READ_TOOLS: ReadTool[] = [
       additionalProperties: false,
     },
     handler: listAdGroups,
+  },
+  {
+    name: 'get_demand_gen_targeting',
+    kind: 'read',
+    description: 'Inspect live Demand Gen ad group channels, grouped-audience eligibility, assigned saved audiences, optimized targeting and delivery status. Set includeSavedAudiences to find existing saved audience IDs and descriptions for a change.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        adGroupId: { type: 'string', description: 'Demand Gen ad group ID from list_ad_groups, not the campaign ID.' },
+        includeSavedAudiences: { type: 'boolean' },
+      },
+      required: ['adGroupId'],
+      additionalProperties: false,
+    },
+    handler: getDemandGenTargeting,
   },
   {
     name: 'list_campaign_creatives',

@@ -114,12 +114,108 @@ describe('YouTube video campaign creation', () => {
     const done = await approveAndExecute(proposal);
     expect(done.execution!.body).toMatchObject({ success: true, status: 'succeeded' });
     expect(fake.account.campaigns.find((campaign) => campaign.name === 'Tutorial Views - YouTube')).toMatchObject({ channel: 'DEMAND_GEN', status: 'PAUSED' });
+    expect(fake.account.adGroups.at(-1)?.groupedAudience).toBe(true);
     expect(fake.account.ads!.at(-1)!.ad.demandGenVideoResponsiveAd.logoImages).toEqual([{ asset: 'customers/1234567890/assets/777' }]);
     // Internal values such as resolved IDs and asset references stay out of task memory.
     const state = await loadAgentState('user-1', turn.body.conversationId);
     expect(state.tasks[0].parameters).toMatchObject({ campaignType: 'DEMAND_GEN', dailyBudget: 15 });
     expect(state.tasks[0].parameters).not.toHaveProperty('resolvedTargetLocations');
     expect(state.tasks[0].parameters).not.toHaveProperty('logo');
+  });
+});
+
+describe('Demand Gen targeting', () => {
+  function pausedVideoGroup(groupedAudience: boolean) {
+    const campaign = fake.account.campaigns[0];
+    campaign.channel = 'DEMAND_GEN';
+    campaign.status = 'PAUSED';
+    const group = fake.account.adGroups.find((entry) => entry.campaignId === campaign.id)!;
+    group.status = 'PAUSED';
+    group.groupedAudience = groupedAudience;
+    group.optimizedTargeting = true;
+    fake.account.adGroupSettings![group.id] = {
+      channelControls: { channelConfig: 'CHANNEL_STRATEGY', channelStrategy: 'ALL_OWNED_AND_OPERATED_CHANNELS' },
+    };
+    fake.account.audiences = [{ id: '300', name: 'Google Ads tutorial intent' }];
+    return { campaign, group };
+  }
+
+  it('validates, approves, then verifies a channel and saved audience change without enabling delivery', async () => {
+    const { campaign, group } = pausedVideoGroup(true);
+    const oldCriterion = { adGroupId: group.id, criterionId: '401', audience: 'customers/1234567890/audiences/301', status: 'ENABLED' };
+    fake.account.audienceCriteria = [oldCriterion];
+    scripted.script(
+      toolResponse([{ name: 'list_ad_groups', args: { campaignId: campaign.id } }]),
+      toolResponse([{ name: 'get_demand_gen_targeting', args: { adGroupId: group.id, includeSavedAudiences: true } }]),
+      toolResponse([{ name: 'update_demand_gen_targeting', args: { adGroupId: group.id, channels: ['YOUTUBE_IN_FEED', 'YOUTUBE_IN_STREAM'], audienceId: '300' } }]),
+      textResponse('Review the targeting change. The campaign and ad group will remain paused.'),
+    );
+    const turn = await chat('For this paused Demand Gen ad group, switch to in-feed and in-stream only and target our saved Google Ads tutorial intent audience.');
+    const proposal = turn.body.actionProposal;
+    expect(proposal).toMatchObject({ status: 'PENDING_APPROVAL' });
+    expect(proposal.proposedChanges).toContain('Google Ads tutorial intent (ID 300)');
+    expect(proposal.proposedChanges).toContain('YOUTUBE_IN_STREAM, YOUTUBE_IN_FEED');
+    expect(fake.mutates()).toHaveLength(0);
+    const validation = fake.mutates(true)[0];
+    expect(validation).toMatchObject({ service: 'googleAds', validateOnly: true });
+    const [channels, remove, attach] = validation.body.mutateOperations;
+    const { update, updateMask } = channels.adGroupOperation;
+    expect(update).toEqual({
+      resourceName: `customers/1234567890/adGroups/${group.id}`,
+      demandGenAdGroupSettings: { channelControls: { selectedChannels: {
+        youtubeInStream: true, youtubeInFeed: true, youtubeShorts: false, discover: false, gmail: false, display: false, maps: false,
+      } } },
+    });
+    expect(updateMask.split(',')).toEqual(
+      ['youtubeInStream', 'youtubeInFeed', 'youtubeShorts', 'discover', 'gmail', 'display', 'maps']
+        .map((flag) => `demandGenAdGroupSettings.channelControls.selectedChannels.${flag}`),
+    );
+    expect(remove).toEqual({ adGroupCriterionOperation: { remove: `customers/1234567890/adGroupCriteria/${group.id}~401` } });
+    expect(attach.adGroupCriterionOperation.create.audience.audience).toBe('customers/1234567890/audiences/300');
+
+    const result = await approveAndExecute(proposal, true);
+    expect(result.execution?.body).toMatchObject({ status: 'succeeded' });
+    expect(fake.mutates()).toHaveLength(1);
+    expect(campaign.status).toBe('PAUSED');
+    expect(group.status).toBe('PAUSED');
+    expect(group.optimizedTargeting).toBe(true);
+    expect(oldCriterion.status).toBe('REMOVED');
+  });
+
+  it('blocks a legacy audience attachment but still proposes a channel-only change', async () => {
+    const { group } = pausedVideoGroup(false);
+    scripted.script(
+      toolResponse([{ name: 'update_demand_gen_targeting', args: { adGroupId: group.id, audienceId: '300' } }]),
+      textResponse('Google Ads cannot enable grouped audiences on an existing ad group.'),
+    );
+    const blocked = await chat('Apply our saved audience to the paused ad group.');
+    expect(blocked.body.actionProposal).toBeFalsy();
+    expect(fake.mutates(true)).toHaveLength(0);
+
+    scripted.script(
+      toolResponse([{ name: 'update_demand_gen_targeting', args: { adGroupId: group.id, channels: ['YOUTUBE_SHORTS'] } }]),
+      textResponse('Approve the change to Shorts only.'),
+    );
+    const turn = await chat('Instead, change it to YouTube Shorts only.');
+    expect(turn.body.actionProposal).toMatchObject({ status: 'PENDING_APPROVAL' });
+    const done = await approveAndExecute(turn.body.actionProposal);
+    expect(done.execution?.body).toMatchObject({ status: 'succeeded' });
+    expect(group.groupedAudience).toBe(false);
+  });
+
+  it('rejects a stale placement proposal when channel settings changed before execution', async () => {
+    const { group } = pausedVideoGroup(true);
+    scripted.script(
+      toolResponse([{ name: 'update_demand_gen_targeting', args: { adGroupId: group.id, channels: ['YOUTUBE_SHORTS'] } }]),
+      textResponse('Approve the change to Shorts only.'),
+    );
+    const turn = await chat('Change it to YouTube Shorts only.');
+    fake.account.adGroupSettings![group.id] = {
+      channelControls: { channelConfig: 'SELECTED_CHANNELS', selectedChannels: { youtubeInFeed: true } },
+    };
+    const result = await approveAndExecute(turn.body.actionProposal);
+    expect(result.execution?.body).toMatchObject({ status: 'failed', error: expect.stringContaining('The account changed after this proposal was created') });
+    expect(fake.mutates()).toHaveLength(0);
   });
 });
 
