@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeGoogleAds } from './helpers/fake-google-ads';
+import { FakeGoogleAds, metrics } from './helpers/fake-google-ads';
 import { invalidateGaqlCache, newRequestStats, type GoogleAdsContext } from '@/lib/google-ads/gaql';
 import {
   applyPlan,
@@ -29,9 +29,10 @@ async function run(name: string, rawArgs: Record<string, unknown>) {
   const validation = validateOperationArgs(operation, args);
   if (!validation.valid) throw new Error(validation.errors.join(' '));
   const prepared = await operation.prepare(args, context);
-  const preflight = await preflightPlan(operation.plan(prepared.args, context, prepared.before), context);
+  const preflight = await preflightPlan(operation.plan(prepared.args, context, { ...prepared.before, ...prepared.planState }), context);
   expect(preflight).toBeUndefined();
   expect(validateOperationArgs(operation, prepared.args, { allowInternal: true }).valid).toBe(true);
+  expect(JSON.stringify(prepared.args)).not.toMatch(/iVBOR/);
 
   const live = await operation.readState(prepared.args, context);
   const applied = await applyPlan(operation.plan(prepared.args, context, live), context);
@@ -274,6 +275,144 @@ describe('campaign creation', () => {
     const rejected = await preflightPlan(operation.plan(prepared.args, context, prepared.before), context);
     expect(rejected?.failure.googleAdsError).toMatchObject({ code: 'TOO_LONG', fieldPath: expect.stringContaining('name') });
     expect(fake.mutates()).toHaveLength(0);
+  });
+});
+
+describe('Demand Gen video campaign creation', () => {
+  const EUROPE_IDS = [
+    '2040', '2056', '2100', '2191', '2196', '2203', '2208', '2233', '2246', '2372', '2300', '2348',
+    '2380', '2428', '2440', '2442', '2470', '2528', '2616', '2620', '2642', '2703', '2705', '2724', '2752',
+    '2008', '2020', '2070', '2352', '2438', '2492', '2498', '2499', '2578', '2674', '2688', '2756', '2804', '2807',
+  ];
+  const videoAd = {
+    youtubeVideo: 'https://www.youtube.com/watch?v=eZu-ej_v0L0',
+    finalUrl: 'https://adoptimize.app',
+    businessName: 'AdOptimize',
+    headlines: ['Google Ads Made Simple'],
+    longHeadlines: ['Google Ads Search Campaign Setup for Beginners'],
+    descriptions: ['Watch the step-by-step tutorial and launch your first campaign.'],
+  };
+
+  function squarePng(size: number) {
+    const bytes = new Uint8Array(33);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+    new DataView(bytes.buffer).setUint32(16, size);
+    new DataView(bytes.buffer).setUint32(20, size);
+    return bytes;
+  }
+
+  beforeEach(() => {
+    for (const id of EUROPE_IDS) {
+      fake.account.geoTargets.push({ id, name: `Country ${id}`, canonicalName: `Country ${id}`, countryCode: 'XX', targetType: 'Country', status: 'ENABLED' });
+    }
+    fake.external['https://www.youtube.com/oembed'] = () => new Response(JSON.stringify({ title: 'Google Ads Search Campaign Setup for Beginners' }), { status: 200 });
+    fake.external['https://adoptimize.app/logo.png'] = () => new Response(squarePng(512), { status: 200, headers: { 'Content-Type': 'image/png' } });
+  });
+
+  it('creates a ready-to-serve YouTube campaign for Europe and other countries with an uploaded logo', async () => {
+    const { prepared, mismatches, after } = await run('create_campaign', {
+      name: 'AdOptimize Tutorial - YouTube',
+      campaignType: 'DEMAND_GEN',
+      dailyBudget: 15,
+      targetLocations: ['Europe', 'United States', 'Canada', 'Australia', 'United Kingdom'],
+      languages: ['English'],
+      demandGenVideoAd: { ...videoAd, logoImageUrl: 'https://adoptimize.app/logo.png' },
+    });
+
+    expect(mismatches).toEqual([]);
+    expect(prepared.summary).toMatch(/Demand Gen video campaign/);
+    expect(prepared.changes.join('\n')).toMatch(/Video: "Google Ads Search Campaign Setup for Beginners"/);
+    // Europe adds 42 countries (France, Germany and the UK are already in the fake), plus the US, Canada and Australia.
+    expect((after.locations as any).targeted).toHaveLength(EUROPE_IDS.length + 6);
+
+    const operations = lastMutate().body.mutateOperations;
+    expect(operations.slice(0, 6).map((operation: object) => Object.keys(operation)[0])).toEqual([
+      'campaignBudgetOperation',
+      'campaignOperation',
+      'adGroupOperation',
+      'assetOperation',
+      'assetOperation',
+      'adGroupAdOperation',
+    ]);
+    expect(operations[1].campaignOperation.create).toMatchObject({
+      advertisingChannelType: 'DEMAND_GEN',
+      targetSpend: {},
+      demandGenCampaignSettings: { upgradedTargeting: false },
+    });
+    expect(operations[1].campaignOperation.create.advertisingChannelSubType).toBeUndefined();
+    expect(operations[2].adGroupOperation.create.demandGenAdGroupSettings.channelControls.selectedChannels).toEqual({
+      youtubeInStream: true, youtubeInFeed: true, youtubeShorts: true, discover: false, gmail: false, display: false, maps: false,
+    });
+    expect(operations[3].assetOperation.create.youtubeVideoAsset).toEqual({ youtubeVideoId: 'eZu-ej_v0L0' });
+    expect(operations[4].assetOperation.create.imageAsset.data).toBe(Buffer.from(squarePng(512)).toString('base64'));
+    expect(fake.account.ads!.at(-1)!.ad).toMatchObject({
+      finalUrls: ['https://adoptimize.app'],
+      demandGenVideoResponsiveAd: { businessName: { text: 'AdOptimize' }, headlines: [{ text: 'Google Ads Made Simple' }] },
+    });
+    expect(fake.account.campaignLanguages).toEqual([expect.objectContaining({ languageConstant: 'languageConstants/1000' })]);
+    // The logo is downloaded to validate the proposal and again when it runs; its bytes are never stored.
+    expect(fake.requests.filter((request) => request.url === 'https://adoptimize.app/logo.png')).toHaveLength(2);
+  });
+
+  it('targets Europe except an excluded European country', async () => {
+    const { mismatches, after } = await run('create_campaign', {
+      name: 'Europe without France',
+      campaignType: 'SEARCH',
+      dailyBudget: 10,
+      targetLocations: ['Europe'],
+      excludedLocations: ['France'],
+    });
+    expect(mismatches).toEqual([]);
+    const locations = after.locations as any;
+    expect(locations.targeted.map((item: any) => item.id)).not.toContain('2250');
+    expect(locations.targeted).toHaveLength(EUROPE_IDS.length + 2);
+    expect(locations.excluded.map((item: any) => item.id)).toEqual(['2250']);
+  });
+
+  it('reuses an account logo, honours chosen placements and maps target CPA to Demand Gen bidding', async () => {
+    fake.account.assets!.push({ id: '777', name: 'AdOptimize logo square', type: 'IMAGE', width: 400, height: 400 });
+    const { prepared, mismatches } = await run('create_campaign', {
+      name: 'AdOptimize Shorts',
+      campaignType: 'DEMAND_GEN',
+      dailyBudget: 20,
+      biddingStrategy: 'MAXIMIZE_CONVERSIONS',
+      targetCpa: 6,
+      demandGenChannels: ['YOUTUBE_SHORTS'],
+      demandGenVideoAd: { ...videoAd, youtubeVideo: 'https://youtube.com/shorts/eZu-ej_v0L0' },
+    });
+    expect(mismatches).toEqual([]);
+    expect(prepared.changes.join('\n')).toMatch(/Logo: AdOptimize logo square \(asset 777/);
+    const operations = lastMutate().body.mutateOperations;
+    expect(operations.filter((operation: object) => 'assetOperation' in operation)).toHaveLength(1);
+    expect(operations[1].campaignOperation.create.targetCpa).toEqual({ targetCpaMicros: '6000000' });
+    expect(fake.account.ads!.at(-1)!.ad.demandGenVideoResponsiveAd.logoImages).toEqual([{ asset: 'customers/1234567890/assets/777' }]);
+  });
+
+  it('asks for a logo instead of failing at Google Ads when the account has none', async () => {
+    await expect(run('create_campaign', { name: 'No Logo', campaignType: 'DEMAND_GEN', dailyBudget: 10, demandGenVideoAd: videoAd })).rejects.toMatchObject({
+      payload: { code: 'invalid_argument', message: expect.stringMatching(/square logo.*logoImageUrl/) },
+    });
+  });
+
+  it('explains Demand Gen and Search limits with alternatives', async () => {
+    await expect(
+      run('create_campaign', { name: 'X', campaignType: 'DEMAND_GEN', dailyBudget: 10, maxCpcLimit: 0.2, demandGenVideoAd: videoAd })
+    ).rejects.toMatchObject({ payload: { code: 'unsupported' } });
+    await expect(run('create_campaign', { name: 'Y', campaignType: 'SEARCH', dailyBudget: 10, languages: ['English'] })).rejects.toMatchObject({
+      payload: { code: 'unsupported', message: expect.stringMatching(/Search campaigns/) },
+    });
+    await expect(
+      run('create_campaign', { name: 'Z', campaignType: 'DEMAND_GEN', dailyBudget: 10, demandGenVideoAd: { ...videoAd, youtubeVideo: 'not a video' } })
+    ).rejects.toMatchObject({ payload: { code: 'invalid_argument', message: expect.stringMatching(/YouTube video URL/) } });
+  });
+
+  it('changes an existing Demand Gen campaign to Target CPA with the Demand Gen field', async () => {
+    fake.account.campaigns.push({ id: '555', name: 'Tutorial - YouTube', status: 'ENABLED', channel: 'DEMAND_GEN', bidding: 'TARGET_SPEND', budgetId: '9555', budgetMicros: 15_000_000, metrics: metrics(50, 0) });
+    const { prepared, mismatches } = await run('update_campaign_bidding', { campaignId: '555', strategy: 'MAXIMIZE_CONVERSIONS', targetCpa: 8 });
+    expect(mismatches).toEqual([]);
+    expect(prepared.args.strategy).toBe('TARGET_CPA');
+    expect(lastMutate().body.operations[0]).toMatchObject({ updateMask: 'targetCpa.targetCpaMicros', update: { targetCpa: { targetCpaMicros: '8000000' } } });
+    await expect(run('update_campaign_bidding', { campaignId: '555', strategy: 'MANUAL_CPC' })).rejects.toMatchObject({ payload: { code: 'unsupported' } });
   });
 });
 

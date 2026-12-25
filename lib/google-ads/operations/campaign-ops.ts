@@ -1,6 +1,6 @@
 import { invalidArgument, notFound, unsupported } from '@/lib/mcp/errors';
 import { cleanId, isIsoDate, round, toMicros, type GoogleAdsContext } from '../gaql';
-import { normalizeGeoName, parseGeoTargetId, resolveLocationInputs, type GeoTarget } from '../geo';
+import { dropExcludedRegionCountries, normalizeGeoName, parseGeoTargetId, resolveLocationInputs, type GeoTarget } from '../geo';
 import {
   readCampaignLocations,
   readCampaignState,
@@ -489,6 +489,30 @@ export function biddingFields(args: Record<string, unknown>): { fields: Record<s
   }
 }
 
+/** Demand Gen uses the standalone target_cpa / target_roas strategies rather than targets on maximize strategies. */
+export function demandGenBiddingFields(args: Record<string, unknown>): { fields: Record<string, unknown>; masks: string[] } {
+  const strategy = String(args.biddingStrategy || args.strategy);
+  if (typeof args.targetCpa === 'number') {
+    return { fields: { targetCpa: { targetCpaMicros: toMicros(args.targetCpa) } }, masks: ['targetCpa.targetCpaMicros'] };
+  }
+  if (typeof args.targetRoas === 'number') {
+    return { fields: { targetRoas: { targetRoas: args.targetRoas } }, masks: ['targetRoas.targetRoas'] };
+  }
+  switch (strategy) {
+    case 'MAXIMIZE_CLICKS':
+      return { fields: { targetSpend: {} }, masks: ['targetSpend'] };
+    case 'MAXIMIZE_CONVERSION_VALUE':
+      return { fields: { maximizeConversionValue: {} }, masks: ['maximizeConversionValue'] };
+    case 'MAXIMIZE_CONVERSIONS':
+      return { fields: { maximizeConversions: {} }, masks: ['maximizeConversions'] };
+    default:
+      throw unsupported(
+        `Demand Gen campaigns do not support ${humanize(strategy)} bidding.`,
+        'Use Maximize clicks, Maximize conversions, Target CPA, Maximize conversion value or Target ROAS.'
+      );
+  }
+}
+
 /** Validate the combination of strategy and targets; returns the normalised strategy. */
 export function checkBiddingArgs(args: Record<string, unknown>): string {
   const strategy = String(args.biddingStrategy || args.strategy);
@@ -546,7 +570,10 @@ export const updateCampaignBidding: OperationDescriptor = {
   async prepare(args, context) {
     assertAccountCurrency(args, context);
     const state = await loadCampaignForWrite(args, context);
-    const strategy = checkBiddingArgs(args);
+    let strategy = checkBiddingArgs(args);
+    // Demand Gen expresses a target as its own strategy, which is what Google Ads reports back.
+    if (state.channel === 'DEMAND_GEN' && strategy === 'MAXIMIZE_CONVERSIONS' && typeof args.targetCpa === 'number') strategy = 'TARGET_CPA';
+    if (state.channel === 'DEMAND_GEN' && strategy === 'MAXIMIZE_CONVERSION_VALUE' && typeof args.targetRoas === 'number') strategy = 'TARGET_ROAS';
     const warnings: string[] = [];
 
     if (state.channel === 'MULTI_CHANNEL') {
@@ -557,6 +584,13 @@ export const updateCampaignBidding: OperationDescriptor = {
         throw unsupported(
           `App campaign "${state.name}" bids toward its app goal (${humanize(goal)}). Its bidding strategy cannot be switched; only the ${roasGoal ? 'target ROAS' : cpaGoal ? 'target cost per action/install' : 'target'} value can be changed.`,
           cpaGoal ? 'Change the target cost per install/action with strategy TARGET_CPA.' : roasGoal ? 'Change the target ROAS with strategy TARGET_ROAS.' : undefined
+        );
+      }
+    } else if (state.channel === 'DEMAND_GEN') {
+      if (strategy === 'MANUAL_CPC' || typeof args.maxCpcLimit === 'number') {
+        throw unsupported(
+          `Demand Gen campaign "${state.name}" cannot use Manual CPC or a max CPC limit.`,
+          'Use Maximize clicks, Maximize conversions, Target CPA, Maximize conversion value or Target ROAS.'
         );
       }
     } else if (!['SEARCH', 'DISPLAY'].includes(state.channel)) {
@@ -622,7 +656,7 @@ export const updateCampaignBidding: OperationDescriptor = {
         },
       ];
     }
-    const { fields, masks } = biddingFields(args);
+    const { fields, masks } = state.channel === 'DEMAND_GEN' ? demandGenBiddingFields(args) : biddingFields(args);
     return [{ kind: 'service', service: 'campaigns', operations: [{ updateMask: masks.join(','), update: { resourceName, ...fields } }] }];
   },
   verify(args, after) {
@@ -788,7 +822,11 @@ export const updateCampaignLocations: OperationDescriptor = {
     const remainingTargetSet = new Set(remainingTargeted.map((item) => item.geoTargetConstant));
     const remainingExcludeSet = new Set(remainingExcluded.map((item) => item.geoTargetConstant));
 
-    const desiredTargets = setResolved !== undefined ? setResolved : addResolved;
+    const desiredTargets = dropExcludedRegionCountries(
+      setRaw ?? addRaw,
+      setResolved !== undefined ? setResolved : addResolved,
+      new Set([...excludeResolved.map((item) => item.resourceName), ...remainingExcludeSet])
+    );
     if (desiredTargets.length && excludeResolved.length) {
       const desiredSet = new Set(desiredTargets.map((item) => item.resourceName));
       const clash = excludeResolved.find((item) => desiredSet.has(item.resourceName));

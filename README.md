@@ -29,6 +29,16 @@ It continuously monitors connected advertising accounts and can:
 
 The goal is to give a business an AI agent that can perform many of the tasks normally handled by a human performance marketer.
 
+The agent can create Search, App and Demand Gen campaigns. For YouTube video
+promotion it builds a ready-to-serve Demand Gen campaign in one atomic request:
+budget, bidding, campaign-level locations and languages, an ad group on YouTube
+in-stream, in-feed and Shorts (or chosen placements), the YouTube video asset,
+and a video ad. The logo comes from a supplied image URL, a chosen image asset,
+or an existing square account image named like a logo. "Europe" and "EU" expand
+to their countries. The Google Ads API cannot create classic Video campaigns, and
+Search campaigns cannot get new language targeting. Every change still requires
+approval.
+
 If a model hits its output limit without returning text or requesting data, the
 agent can retry once with lower reasoning effort, within the turn's remaining
 time and model-call budget. The retry keeps the selected model and its tools;

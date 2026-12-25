@@ -57,7 +57,10 @@ describe('Free agent workspace', () => {
     };
     const tree = AiChatView(props);
     mocks.effects[1]();
-    const suggestion = find(tree, (element) => element.type === 'button' && text(element).includes('Find Wasted Spend'));
+    find(tree, (element) => element.type === 'button' && (element.props as { title?: string }).title === 'Quick marketing prompts')?.props.onClick?.();
+    mocks.index = 0;
+    const menu = AiChatView(props);
+    const suggestion = find(menu, (element) => element.type === 'button' && text(element).includes('Find Wasted Spend'));
     expect(suggestion?.props.onClick).toBeDefined();
     suggestion?.props.onClick?.();
     mocks.index = 0;

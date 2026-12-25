@@ -441,9 +441,9 @@ async function runWrite(name: string, rawArgs: Record<string, unknown>, runtime:
     const validation = validateOperationArgs(operation, args);
     if (!validation.valid) throw invalidArgument(validation.errors.join(' '));
 
-    const prepared = await operation.prepare(args, runtime.ads);
+    const { planState, ...prepared } = await operation.prepare(args, runtime.ads);
 
-    const plan = operation.plan(prepared.args, runtime.ads, prepared.before);
+    const plan = operation.plan(prepared.args, runtime.ads, { ...prepared.before, ...planState });
     const rejected = await preflightPlan(plan, runtime.ads);
     if (rejected) {
       const error = fromGoogleAdsFailure(rejected.failure);
@@ -452,9 +452,11 @@ async function runWrite(name: string, rawArgs: Record<string, unknown>, runtime:
     }
 
     const owner = ensureActiveTask(runtime.getState(), prepared.summary);
+    // Internal values (resolved IDs, asset references) are not model inputs, so keep them out of task memory.
+    const internal = new Set(operation.internalArgs || []);
     const updatedWithParams = applyTaskUpdate(owner.state, {
       taskId: owner.task.id,
-      parameters: prepared.args,
+      parameters: Object.fromEntries(Object.entries(prepared.args).filter(([key]) => !internal.has(key))),
     });
     runtime.setState(updatedWithParams.state);
 

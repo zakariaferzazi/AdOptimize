@@ -19,7 +19,7 @@ export interface FakeCampaign {
   id: string;
   name: string;
   status: 'ENABLED' | 'PAUSED' | 'REMOVED';
-  channel: 'SEARCH' | 'MULTI_CHANNEL' | 'DISPLAY' | 'PERFORMANCE_MAX' | 'VIDEO';
+  channel: 'SEARCH' | 'MULTI_CHANNEL' | 'DISPLAY' | 'PERFORMANCE_MAX' | 'VIDEO' | 'DEMAND_GEN';
   subType?: string;
   bidding: string;
   budgetId: string;
@@ -36,6 +36,7 @@ export interface FakeCampaign {
   cpcCeilingMicros?: number;
   app?: { appId: string; appStore: string; biddingStrategyGoalType: string };
   selective?: string[];
+  demandGenCampaignSettings?: { upgradedTargeting?: boolean };
 }
 
 export interface FakeAdGroup {
@@ -91,6 +92,10 @@ export interface FakeAccount {
   campaignGoals: Array<{ campaignId: string; category: string; origin: string; biddable: boolean }>;
   goalConfigs: Record<string, { level: 'CUSTOMER' | 'CAMPAIGN'; customGoal?: string }>;
   customGoals: Array<{ id: string; name: string; actions: string[]; status: string }>;
+  assets?: Array<{ id: string; name: string; type: string; width?: number; height?: number; youtubeVideoId?: string; data?: string }>;
+  campaignLanguages?: Array<{ campaignId: string; languageConstant: string }>;
+  adGroupSettings?: Record<string, unknown>;
+  ads?: Array<{ adGroupId: string; ad: Record<string, any> }>;
 }
 
 export interface RecordedRequest {
@@ -177,8 +182,19 @@ export function defaultAccount(): FakeAccount {
     ],
     goalConfigs: {},
     customGoals: [],
+    assets: [],
+    campaignLanguages: [],
+    adGroupSettings: {},
+    ads: [],
   };
 }
+
+const LANGUAGES = [
+  { id: '1000', code: 'en', name: 'English' },
+  { id: '1001', code: 'de', name: 'German' },
+  { id: '1002', code: 'fr', name: 'French' },
+  { id: '1003', code: 'es', name: 'Spanish' },
+];
 
 const enc = (micros?: number) => (micros === undefined ? undefined : String(micros));
 
@@ -234,6 +250,8 @@ export class FakeGoogleAds {
   failures: InjectedFailure[] = [];
   /** When set, mutates are accepted but not applied (to test unverified outcomes). */
   dropWrites = false;
+  /** Responses for non-Google Ads URLs (YouTube oEmbed, logo images), matched by URL prefix. */
+  external: Record<string, () => Response> = {};
   private nextId = 900000;
   private pendingBudget?: { id: string; amount: number };
 
@@ -256,6 +274,11 @@ export class FakeGoogleAds {
   fetch = async (input: unknown, init?: RequestInit): Promise<Response> => {
     const url = String(input);
     if (!url.includes('googleads.googleapis.com')) {
+      const handler = Object.entries(this.external).find(([prefix]) => url.startsWith(prefix))?.[1];
+      if (handler) {
+        this.requests.push({ kind: 'query', url, from: 'external' });
+        return handler();
+      }
       return new Response(JSON.stringify({ error: 'unexpected external call in test' }), { status: 599 });
     }
     const body = init?.body ? JSON.parse(String(init.body)) : {};
@@ -484,6 +507,11 @@ export class FakeGoogleAds {
           });
       }
       case 'campaign_criterion': {
+        if (/campaign_criterion\.type\s*=\s*'LANGUAGE'/.test(query)) {
+          return (account.campaignLanguages || [])
+            .filter((item) => !campaignId || item.campaignId === campaignId)
+            .map((item) => ({ campaignCriterion: { language: { languageConstant: item.languageConstant } } }));
+        }
         if (/campaign_criterion\.type\s*=\s*'LOCATION'/.test(query)) {
           return account.campaignLocations
             .filter((loc) => !campaignId || loc.campaignId === campaignId)
@@ -500,6 +528,22 @@ export class FakeGoogleAds {
           .filter((negative) => !campaignId || negative.campaignId === campaignId)
           .map((negative) => ({
             campaignCriterion: { criterionId: negative.criterionId, keyword: { text: negative.text, matchType: negative.matchType } },
+          }));
+      }
+      case 'language_constant':
+        return LANGUAGES.map((language) => ({ languageConstant: { ...language, targetable: true } }));
+      case 'asset': {
+        const assetId = idFilter(query, 'asset.id');
+        return (account.assets || [])
+          .filter((asset) => asset.type === 'IMAGE' && (!assetId || asset.id === assetId))
+          .map((asset) => ({
+            asset: {
+              id: asset.id,
+              name: asset.name,
+              type: asset.type,
+              resourceName: `customers/${cid}/assets/${asset.id}`,
+              imageAsset: { fullSize: { widthPixels: String(asset.width), heightPixels: String(asset.height) } },
+            },
           }));
       }
       case 'geo_target_constant': {
@@ -603,7 +647,14 @@ export class FakeGoogleAds {
       campaign.bidding = 'MAXIMIZE_CONVERSION_VALUE';
       campaign.targetRoas = update.maximizeConversionValue.targetRoas;
     }
-    if (update.targetCpa) campaign.targetCpaMicros = Number(update.targetCpa.targetCpaMicros);
+    if (update.targetCpa) {
+      campaign.targetCpaMicros = Number(update.targetCpa.targetCpaMicros);
+      if (campaign.channel === 'DEMAND_GEN') campaign.bidding = 'TARGET_CPA';
+    }
+    if (update.targetRoas && campaign.channel === 'DEMAND_GEN') {
+      campaign.bidding = 'TARGET_ROAS';
+      campaign.targetRoas = update.targetRoas.targetRoas;
+    }
     if (update.selectiveOptimization) campaign.selective = update.selectiveOptimization.conversionActions;
   }
 
@@ -641,6 +692,8 @@ export class FakeGoogleAds {
             ? 'MAXIMIZE_CONVERSION_VALUE'
             : create.targetCpa
             ? 'TARGET_CPA'
+            : create.targetRoas
+            ? 'TARGET_ROAS'
             : 'UNKNOWN',
           budgetId: budget.id,
           budgetMicros: budget.amount,
@@ -655,6 +708,7 @@ export class FakeGoogleAds {
             : undefined,
           app: create.appCampaignSetting,
           selective: create.selectiveOptimization?.conversionActions,
+          demandGenCampaignSettings: create.demandGenCampaignSettings,
         });
         responses.push({ campaignResult: { resourceName: `customers/${cid}/campaigns/${id}` } });
       } else if (kind === 'adGroupOperation') {
@@ -669,7 +723,21 @@ export class FakeGoogleAds {
           cpcBidMicros: create.cpcBidMicros ? Number(create.cpcBidMicros) : undefined,
           metrics: metrics(0, 0, 0),
         });
+        if (create.demandGenAdGroupSettings) this.account.adGroupSettings![id] = create.demandGenAdGroupSettings;
         responses.push({ adGroupResult: { resourceName: `customers/${cid}/adGroups/${id}` } });
+      } else if (kind === 'assetOperation') {
+        const create = value.create;
+        const id = String(this.nextId++);
+        if (!create.youtubeVideoAsset?.youtubeVideoId && !create.imageAsset?.data) throw new Error('ASSET_DATA_MISSING');
+        temp.set(create.resourceName, `customers/${cid}/assets/${id}`);
+        this.account.assets!.push({
+          id,
+          name: create.name,
+          type: create.youtubeVideoAsset ? 'YOUTUBE_VIDEO' : 'IMAGE',
+          youtubeVideoId: create.youtubeVideoAsset?.youtubeVideoId,
+          data: create.imageAsset?.data,
+        });
+        responses.push({ assetResult: { resourceName: `customers/${cid}/assets/${id}` } });
       } else if (kind === 'adGroupCriterionOperation') {
         const create = value.create;
         const id = String(this.nextId++);
@@ -684,12 +752,24 @@ export class FakeGoogleAds {
         });
         responses.push({ adGroupCriterionResult: { resourceName: `customers/${cid}/adGroupCriteria/x~${id}` } });
       } else if (kind === 'adGroupAdOperation') {
+        const create = value.create;
+        const ad = JSON.parse(JSON.stringify(create.ad || {}));
+        const responsive = ad.demandGenVideoResponsiveAd;
+        if (responsive) {
+          for (const link of [...(responsive.videos || []), ...(responsive.logoImages || [])]) {
+            link.asset = real(link.asset);
+            if (!this.account.assets!.some((asset) => link.asset === `customers/${cid}/assets/${asset.id}`)) throw new Error('ASSET_NOT_FOUND');
+          }
+        }
+        this.account.ads!.push({ adGroupId: this.idFromResource(real(create.adGroup)), ad });
         responses.push({ adGroupAdResult: { resourceName: `customers/${cid}/adGroupAds/x~${this.nextId++}` } });
       } else if (kind === 'campaignCriterionOperation') {
         const create = value.create;
         const resolvedCampaignId = this.idFromResource(real(create.campaign));
         const id = String(this.nextId++);
-        if (create.location?.geoTargetConstant) {
+        if (create.language?.languageConstant) {
+          this.account.campaignLanguages!.push({ campaignId: resolvedCampaignId, languageConstant: create.language.languageConstant });
+        } else if (create.location?.geoTargetConstant) {
           this.account.campaignLocations.push({
             campaignId: resolvedCampaignId,
             criterionId: id,

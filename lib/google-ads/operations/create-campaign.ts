@@ -1,6 +1,16 @@
 import { invalidArgument, unsupported } from '@/lib/mcp/errors';
 import { cleanId, isIsoDate, round, runGaql, toMicros, type GoogleAdsContext } from '../gaql';
-import { resolveLocationInputs, type GeoTarget } from '../geo';
+import { dropExcludedRegionCountries, resolveLocationInputs, type GeoTarget } from '../geo';
+import {
+  checkYouTubeVideo,
+  DEFAULT_DEMAND_GEN_CHANNELS,
+  DEMAND_GEN_CHANNELS,
+  demandGenChannelControls,
+  downloadLogoImage,
+  parseYouTubeVideoId,
+  resolveDemandGenLogo,
+  resolveLanguages,
+} from '../demand-gen';
 import {
   listConversionActions,
   readCampaignLocations,
@@ -8,7 +18,7 @@ import {
   resolveCampaign,
   type CampaignLocationsState,
 } from '../reporting';
-import { BIDDING_STRATEGIES, biddingFields, checkBiddingArgs } from './campaign-ops';
+import { BIDDING_STRATEGIES, biddingFields, checkBiddingArgs, demandGenBiddingFields } from './campaign-ops';
 import {
   assertAccountCurrency,
   currencyProperty,
@@ -74,16 +84,49 @@ function validateAd(ad: Record<string, unknown>) {
   };
 }
 
+function textList(value: unknown, label: string, max: number, maxLength: number): string[] {
+  const items = [...new Set(((value || []) as string[]).map((text) => String(text).trim()).filter(Boolean))];
+  if (items.length < 1 || items.length > max) throw invalidArgument(`A Demand Gen video ad needs 1–${max} unique ${label}.`);
+  const long = items.find((text) => text.length > maxLength);
+  if (long) throw invalidArgument(`${label[0].toUpperCase()}${label.slice(1, -1)} "${long}" is ${long.length} characters; the limit is ${maxLength}.`);
+  return items;
+}
+
+function validateDemandGenAd(ad: Record<string, unknown>) {
+  const finalUrl = String(ad.finalUrl || '');
+  if (!/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(finalUrl)) throw invalidArgument('demandGenVideoAd.finalUrl must be a full http(s) URL of the landing page.');
+  const videoId = parseYouTubeVideoId(String(ad.youtubeVideo || ''));
+  if (!videoId) throw invalidArgument('demandGenVideoAd.youtubeVideo must be a YouTube video URL or 11-character video ID.');
+  const businessName = String(ad.businessName || '').trim();
+  if (!businessName || businessName.length > 25) throw invalidArgument('demandGenVideoAd.businessName is required and must be at most 25 characters.');
+  return {
+    videoId,
+    finalUrl,
+    businessName,
+    headlines: textList(ad.headlines, 'headlines', 5, 40),
+    longHeadlines: textList(ad.longHeadlines, 'long headlines', 5, 90),
+    descriptions: textList(ad.descriptions, 'descriptions', 5, 90),
+  };
+}
+
+const DEMAND_GEN_BIDDING = ['MAXIMIZE_CLICKS', 'MAXIMIZE_CONVERSIONS', 'TARGET_CPA', 'MAXIMIZE_CONVERSION_VALUE', 'TARGET_ROAS'];
+
+function typeLabel(type: string): string {
+  if (type === 'APP') return 'App campaign';
+  if (type === 'DEMAND_GEN') return 'Demand Gen video campaign (YouTube)';
+  return 'Search campaign';
+}
+
 export const createCampaign: OperationDescriptor = {
   name: 'create_campaign',
   title: 'Create campaign',
   description:
-    'Create a new Search or App campaign with its own daily budget in one atomic request, including optional targeted/excluded locations and location options. Search campaigns can include a first ad group (default max CPC + keywords) and a responsive search ad so they are ready to serve. App campaigns need appId/appStore and an app bidding goal; they can be limited to specific conversion actions (selective optimization). Campaigns are created PAUSED unless status ENABLED is requested.',
+    'Create a new Search, App or Demand Gen campaign with its own daily budget in one atomic request, including optional targeted/excluded locations and location options. Search campaigns can include a first ad group (default max CPC + keywords) and a responsive search ad so they are ready to serve. App campaigns need appId/appStore and an app bidding goal; they can be limited to specific conversion actions (selective optimization). DEMAND_GEN creates a YouTube video campaign that is ready to serve: an ad group on YouTube in-stream, in-feed and Shorts (or chosen demandGenChannels) and a video ad from demandGenVideoAd (YouTube URL, landing page, business name, headlines, long headlines, descriptions, plus a square logo from logoImageUrl, logoAssetId or an existing account logo). Use DEMAND_GEN for YouTube views, engagement and video promotion; the Google Ads API cannot create classic Video campaigns. "Europe" and "EU" locations expand to their countries. languages applies to App and Demand Gen campaigns. Campaigns are created PAUSED unless status ENABLED is requested.',
   schema: {
     type: 'object',
     properties: {
       name: { type: 'string', maxLength: 255 },
-      campaignType: { type: 'string', enum: ['SEARCH', 'APP'] },
+      campaignType: { type: 'string', enum: ['SEARCH', 'APP', 'DEMAND_GEN'] },
       dailyBudget: { type: 'number', minimum: 0.01, description: 'Average daily budget in the account currency.' },
       currency: currencyProperty,
       status: { type: 'string', enum: ['PAUSED', 'ENABLED'], description: 'Defaults to PAUSED.' },
@@ -95,7 +138,7 @@ export const createCampaign: OperationDescriptor = {
         maxItems: 50,
         items: { type: 'string', maxLength: 200 },
         description:
-          'Optional locations to target (country, state/region, city names or numeric geo target IDs). Omit to target all countries and territories.',
+          'Optional locations to target (country, state/region, city names or numeric geo target IDs). "Europe" and "EU" expand to their countries. Omit to target all countries and territories.',
       },
       excludedLocations: {
         type: 'array',
@@ -115,8 +158,12 @@ export const createCampaign: OperationDescriptor = {
         enum: ['PRESENCE_OR_INTEREST', 'PRESENCE'],
         description: 'Optional exclusion location option: PRESENCE_OR_INTEREST (default) or PRESENCE.',
       },
-      biddingStrategy: { type: 'string', enum: [...BIDDING_STRATEGIES], description: 'Search only. Defaults to MAXIMIZE_CLICKS.' },
-      targetCpa: { type: 'number', minimum: 0.01, description: 'Search: target CPA. App: target cost per install or per in-app action.' },
+      biddingStrategy: {
+        type: 'string',
+        enum: [...BIDDING_STRATEGIES],
+        description: 'Search and Demand Gen. Defaults to MAXIMIZE_CLICKS. Demand Gen does not support MANUAL_CPC.',
+      },
+      targetCpa: { type: 'number', minimum: 0.01, description: 'Search/Demand Gen: target CPA. App: target cost per install or per in-app action.' },
       targetRoas: { type: 'number', minimum: 0.01 },
       maxCpcLimit: {
         type: 'number',
@@ -128,7 +175,7 @@ export const createCampaign: OperationDescriptor = {
       containsEuPoliticalAdvertising: { type: 'boolean', description: 'Default false; must be true if the ads are EU political advertising.' },
       adGroup: {
         type: 'object',
-        description: 'Search only: first ad group.',
+        description: 'Search: first ad group with optional default max CPC and keywords. Demand Gen: optional ad group name only.',
         properties: {
           name: { type: 'string', maxLength: 255 },
           defaultMaxCpc: { type: 'number', minimum: 0.01 },
@@ -163,13 +210,43 @@ export const createCampaign: OperationDescriptor = {
         items: { type: 'string' },
         description: 'App only: conversion actions to optimise toward (selective optimization).',
       },
+      languages: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 30,
+        items: { type: 'string', maxLength: 40 },
+        description: 'App and Demand Gen only: languages to target by name or code (e.g. English, en). Omit for all languages. Google Ads does not allow adding languages to Search campaigns.',
+      },
+      demandGenVideoAd: {
+        type: 'object',
+        description: 'Required for DEMAND_GEN: the YouTube video ad.',
+        properties: {
+          youtubeVideo: { type: 'string', maxLength: 200, description: 'YouTube video URL or 11-character video ID (public or unlisted).' },
+          finalUrl: { type: 'string', description: 'Landing page people visit after clicking.' },
+          businessName: { type: 'string', maxLength: 25 },
+          headlines: { type: 'array', minItems: 1, maxItems: 5, items: { type: 'string', maxLength: 40 } },
+          longHeadlines: { type: 'array', minItems: 1, maxItems: 5, items: { type: 'string', maxLength: 90 } },
+          descriptions: { type: 'array', minItems: 1, maxItems: 5, items: { type: 'string', maxLength: 90 } },
+          logoImageUrl: { type: 'string', description: 'Public https URL of a square logo (PNG/JPG, at least 128×128) to upload.' },
+          logoAssetId: { type: 'string', description: 'Existing square image asset ID to use as the logo.' },
+        },
+        required: ['youtubeVideo', 'finalUrl', 'businessName', 'headlines', 'longHeadlines', 'descriptions'],
+        additionalProperties: false,
+      },
+      demandGenChannels: {
+        type: 'array',
+        minItems: 1,
+        maxItems: DEMAND_GEN_CHANNELS.length,
+        items: { type: 'string', enum: [...DEMAND_GEN_CHANNELS] },
+        description: 'Demand Gen only. Where ads can show; defaults to YOUTUBE_IN_STREAM, YOUTUBE_IN_FEED and YOUTUBE_SHORTS.',
+      },
       reason: reasonProperty,
     },
     required: ['name', 'campaignType', 'dailyBudget'],
     additionalProperties: false,
   },
   actionType: () => 'CREATE_CAMPAIGN',
-  internalArgs: ['budgetName', 'resolvedTargetLocations', 'resolvedExcludedLocations'],
+  internalArgs: ['budgetName', 'resolvedTargetLocations', 'resolvedExcludedLocations', 'resolvedLanguages', 'logo', 'youtubeVideoTitle'],
   destructive: () => false,
   targetKey: () => 'new_campaign',
   async prepare(args, context) {
@@ -180,6 +257,7 @@ export const createCampaign: OperationDescriptor = {
     const budget = round(Number(args.dailyBudget)) as number;
     const warnings: string[] = [];
     const changes: string[] = [];
+    let logoData: string | undefined;
 
     try {
       const existing = await resolveCampaign(context, { campaignName: name }, { fresh: true });
@@ -205,9 +283,29 @@ export const createCampaign: OperationDescriptor = {
     };
     for (const key of ['startDate', 'endDate', 'reason']) if (args[key] !== undefined) normalized[key] = args[key];
 
-    changes.push(`Name: ${name}`, `Type: ${type === 'APP' ? 'App campaign' : 'Search campaign'}`);
+    changes.push(`Name: ${name}`, `Type: ${typeLabel(type)}`);
     changes.push(`Daily budget: ${formatMoney(budget, context.currency)}`, `Status after creation: ${humanize(status)}`);
     if (args.startDate || args.endDate) changes.push(`Schedule: ${String(args.startDate || 'today')} → ${String(args.endDate || 'no end date')}`);
+
+    if (type !== 'DEMAND_GEN') {
+      for (const key of ['demandGenVideoAd', 'demandGenChannels']) {
+        if (args[key] !== undefined) throw invalidArgument(`${key} only applies to Demand Gen campaigns (campaignType DEMAND_GEN).`);
+      }
+    }
+    if (Array.isArray(args.languages) && args.languages.length) {
+      if (type === 'SEARCH') {
+        throw unsupported(
+          'Google Ads no longer allows adding language targeting to Search campaigns.',
+          'Search campaigns already match the language people search in; write the ads in the audience language.'
+        );
+      }
+      const languages = await resolveLanguages(context, args.languages as string[]);
+      normalized.languages = languages.map((language) => language.name);
+      normalized.resolvedLanguages = languages.map((language) => ({ id: language.id, resourceName: language.resourceName, name: language.name }));
+      changes.push(`Languages: ${languages.map((language) => language.name).join(', ')}`);
+    } else if (type !== 'SEARCH') {
+      changes.push('Languages: all languages');
+    }
 
     if (type === 'APP') {
       for (const key of ['biddingStrategy', 'adGroup', 'responsiveSearchAd', 'searchPartners', 'displayExpansion', 'targetRoas']) {
@@ -250,6 +348,75 @@ export const createCampaign: OperationDescriptor = {
       changes.push(`App: ${appId} (${humanize(appStore)})`, `Bidding goal: ${humanize(goal)}`);
       if (typeof args.targetCpa === 'number') changes.push(`Target cost: ${formatMoney(args.targetCpa, context.currency)}`);
       warnings.push('The App campaign is created without ad assets; add text, images or videos in Google Ads before enabling it.');
+    } else if (type === 'DEMAND_GEN') {
+      for (const key of ['appId', 'appStore', 'appBiddingGoal', 'conversionActionIds', 'responsiveSearchAd', 'searchPartners', 'displayExpansion']) {
+        if (args[key] !== undefined) throw invalidArgument(`${key} does not apply to Demand Gen campaigns.`);
+      }
+      if (args.maxCpcLimit !== undefined) {
+        throw unsupported('Demand Gen campaigns do not take a max CPC limit.', 'Use Maximize clicks without a cap, or Target CPA to control cost per conversion.');
+      }
+      if (!args.demandGenVideoAd) {
+        throw invalidArgument(
+          'A Demand Gen video campaign needs demandGenVideoAd: the YouTube video, landing page URL, business name, headlines, long headlines and descriptions. Write the ad text yourself from what you know about the business; ask only for what you cannot infer.'
+        );
+      }
+      const group = args.adGroup as { name?: string; keywords?: unknown; defaultMaxCpc?: unknown } | undefined;
+      if (group?.keywords !== undefined || group?.defaultMaxCpc !== undefined) {
+        throw invalidArgument('Demand Gen ad groups do not use keywords or a default max CPC; pass only adGroup.name.');
+      }
+
+      let strategy = String(args.biddingStrategy || 'MAXIMIZE_CLICKS');
+      if (!DEMAND_GEN_BIDDING.includes(strategy)) {
+        throw unsupported(`Demand Gen campaigns do not support ${humanize(strategy)} bidding.`, 'Use Maximize clicks, Maximize conversions, Target CPA, Maximize conversion value or Target ROAS.');
+      }
+      if (strategy === 'MAXIMIZE_CONVERSIONS' && typeof args.targetCpa === 'number') strategy = 'TARGET_CPA';
+      if (strategy === 'MAXIMIZE_CONVERSION_VALUE' && typeof args.targetRoas === 'number') strategy = 'TARGET_ROAS';
+      checkBiddingArgs({ biddingStrategy: strategy, targetCpa: args.targetCpa, targetRoas: args.targetRoas });
+      normalized.biddingStrategy = strategy;
+      if (typeof args.targetCpa === 'number') normalized.targetCpa = round(args.targetCpa);
+      if (typeof args.targetRoas === 'number') normalized.targetRoas = args.targetRoas;
+      changes.push(
+        `Bidding: ${humanize(strategy)}${typeof args.targetCpa === 'number' ? `, target CPA ${formatMoney(args.targetCpa, context.currency)}` : ''}${typeof args.targetRoas === 'number' ? `, target ROAS ${String(args.targetRoas)}x` : ''}`
+      );
+      if (strategy !== 'MAXIMIZE_CLICKS') warnings.push('Conversion-based bidding needs working conversion tracking in this account.');
+
+      const ad = validateDemandGenAd(args.demandGenVideoAd as Record<string, unknown>);
+      const input = args.demandGenVideoAd as Record<string, unknown>;
+      const [video, logo] = await Promise.all([
+        checkYouTubeVideo(ad.videoId),
+        resolveDemandGenLogo(context, { logoAssetId: input.logoAssetId, logoImageUrl: input.logoImageUrl }),
+      ]);
+      if (video.warning) warnings.push(video.warning);
+      const channels = [...new Set((args.demandGenChannels as string[] | undefined) || DEFAULT_DEMAND_GEN_CHANNELS)];
+      const adGroupName = String(group?.name || `${name} - Video`).trim();
+
+      normalized.demandGenVideoAd = {
+        youtubeVideo: `https://www.youtube.com/watch?v=${ad.videoId}`,
+        finalUrl: ad.finalUrl,
+        businessName: ad.businessName,
+        headlines: ad.headlines,
+        longHeadlines: ad.longHeadlines,
+        descriptions: ad.descriptions,
+        ...(logo.kind === 'existing' ? { logoAssetId: logo.assetId } : { logoImageUrl: logo.sourceUrl }),
+      };
+      normalized.logo = logo.kind === 'existing' ? { resourceName: logo.resourceName } : { uploadFrom: logo.sourceUrl };
+      if (video.title) normalized.youtubeVideoTitle = video.title;
+      if (logo.kind === 'upload') logoData = logo.data;
+      normalized.demandGenChannels = channels;
+      normalized.adGroup = { name: adGroupName };
+
+      changes.push(
+        `Ad group: ${adGroupName}`,
+        `Placements: ${channels.map(humanize).join(', ')}`,
+        `Video: ${video.title ? `"${video.title}" ` : ''}(youtube.com/watch?v=${ad.videoId})`,
+        `Landing page: ${ad.finalUrl}`,
+        `Business name: ${ad.businessName}`,
+        `Headlines: ${ad.headlines.join(' | ')}`,
+        `Long headlines: ${ad.longHeadlines.join(' | ')}`,
+        `Descriptions: ${ad.descriptions.join(' | ')}`,
+        `Logo: ${logo.label}`
+      );
+      warnings.push('Audiences use Google\'s optimized targeting; add custom segments or remarketing lists later to steer reach.');
     } else {
       if (args.appId || args.appStore || args.appBiddingGoal || args.conversionActionIds) {
         throw invalidArgument('App settings do not apply to a Search campaign.');
@@ -308,16 +475,17 @@ export const createCampaign: OperationDescriptor = {
       }
     }
 
-    if (type === 'APP' && args.positiveGeoTargetType === 'SEARCH_INTEREST') {
+    if (type !== 'SEARCH' && args.positiveGeoTargetType === 'SEARCH_INTEREST') {
       throw invalidArgument('SEARCH_INTEREST positive location targeting is only available for Search campaigns.');
     }
 
     const rawTargets = Array.isArray(args.targetLocations) ? (args.targetLocations as string[]) : [];
     const rawExcludes = Array.isArray(args.excludedLocations) ? (args.excludedLocations as string[]) : [];
-    const [resolvedTargets, resolvedExcludes]: [GeoTarget[], GeoTarget[]] = await Promise.all([
+    const [targetsFound, resolvedExcludes]: [GeoTarget[], GeoTarget[]] = await Promise.all([
       rawTargets.length ? resolveLocationInputs(context, rawTargets, 'target location') : Promise.resolve([]),
       rawExcludes.length ? resolveLocationInputs(context, rawExcludes, 'excluded location') : Promise.resolve([]),
     ]);
+    const resolvedTargets = dropExcludedRegionCountries(rawTargets, targetsFound, new Set(resolvedExcludes.map((item) => item.resourceName)));
 
     if (resolvedTargets.length && resolvedExcludes.length) {
       const targetResources = new Set(resolvedTargets.map((item) => item.resourceName));
@@ -363,11 +531,12 @@ export const createCampaign: OperationDescriptor = {
 
     return {
       args: normalized,
-      summary: `Create ${type === 'APP' ? 'App' : 'Search'} campaign "${name}" with a ${formatMoney(budget, context.currency)} daily budget (${humanize(status)}).`,
+      summary: `Create ${typeLabel(type)} "${name}" with a ${formatMoney(budget, context.currency)} daily budget (${humanize(status)}).`,
       changes,
       before: { exists: false, name },
       target: { kind: 'new_campaign', campaignName: name, label: name },
       warnings,
+      ...(logoData ? { planState: { logoData } } : {}),
     };
   },
   async readState(args, context, realIds) {
@@ -379,7 +548,7 @@ export const createCampaign: OperationDescriptor = {
       const needsLocations =
         Array.isArray(args.resolvedTargetLocations) ||
         Array.isArray(args.resolvedExcludedLocations);
-      const [groupRows, locationState] = await Promise.all([
+      const [groupRows, locationState, languageRows] = await Promise.all([
         args.adGroup
           ? runGaql(
               context,
@@ -388,34 +557,49 @@ export const createCampaign: OperationDescriptor = {
             )
           : Promise.resolve([]),
         needsLocations ? readCampaignLocations(context, state.campaignId, { fresh: true }) : Promise.resolve(undefined),
+        Array.isArray(args.resolvedLanguages)
+          ? runGaql(
+              context,
+              `SELECT campaign_criterion.language.language_constant FROM campaign_criterion
+               WHERE campaign.id = ${state.campaignId} AND campaign_criterion.type = 'LANGUAGE' AND campaign_criterion.status != 'REMOVED'`,
+              { cacheTtlMs: 0 }
+            )
+          : Promise.resolve(undefined),
       ]);
       if (args.adGroup) {
         adGroups = groupRows.map((row) => ({ id: cleanId(row.adGroup?.id), name: String(row.adGroup?.name || '') }));
       }
       locations = locationState;
-      return { exists: true, ...state, adGroups, ...(locations ? { locations } : {}) } as unknown as Record<string, unknown>;
+      const languages = languageRows?.map((row) => String(row.campaignCriterion?.language?.languageConstant || ''));
+      return { exists: true, ...state, adGroups, ...(locations ? { locations } : {}), ...(languages ? { languages } : {}) } as unknown as Record<string, unknown>;
     }
+    let exists = false;
     try {
       const existing = await resolveCampaign(context, { campaignName: String(args.name) }, { fresh: true });
-      return { exists: existing.name.toLowerCase() === String(args.name).toLowerCase() };
+      exists = existing.name.toLowerCase() === String(args.name).toLowerCase();
     } catch {
-      return { exists: false };
+      exists = false;
     }
+    // Logo bytes are never stored with the proposal; fetch them again just before creating.
+    const uploadFrom = (args.logo as { uploadFrom?: string } | undefined)?.uploadFrom;
+    if (!exists && uploadFrom) return { exists, logoData: (await downloadLogoImage(uploadFrom)).data };
+    return { exists };
   },
   driftKeys: ['exists'],
-  plan(args, context) {
+  plan(args, context, state) {
     const customer = customerPath(context);
     const budget = `${customer}/campaignBudgets/-1`;
     const campaign = `${customer}/campaigns/-2`;
     const adGroup = `${customer}/adGroups/-3`;
     const isApp = args.campaignType === 'APP';
+    const isDemandGen = args.campaignType === 'DEMAND_GEN';
 
     const campaignCreate: Record<string, unknown> = {
       resourceName: campaign,
       name: args.name,
       status: args.status,
       campaignBudget: budget,
-      advertisingChannelType: isApp ? 'MULTI_CHANNEL' : 'SEARCH',
+      advertisingChannelType: isApp ? 'MULTI_CHANNEL' : isDemandGen ? 'DEMAND_GEN' : 'SEARCH',
       containsEuPoliticalAdvertising: args.containsEuPoliticalAdvertising
         ? 'CONTAINS_EU_POLITICAL_ADVERTISING'
         : 'DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING',
@@ -442,6 +626,10 @@ export const createCampaign: OperationDescriptor = {
           conversionActions: (args.conversionActionIds as string[]).map((id) => `${customer}/conversionActions/${cleanId(id)}`),
         };
       }
+    } else if (isDemandGen) {
+      Object.assign(campaignCreate, demandGenBiddingFields(args).fields);
+      // Keep locations and languages at campaign level so they work like every other campaign type.
+      campaignCreate.demandGenCampaignSettings = { upgradedTargeting: false };
     } else {
       Object.assign(campaignCreate, biddingFields(args).fields);
       campaignCreate.networkSettings = {
@@ -468,7 +656,72 @@ export const createCampaign: OperationDescriptor = {
     ];
 
     const group = args.adGroup as { name: string; defaultMaxCpc?: number; keywords?: Array<{ text: string; matchType: string }> } | undefined;
-    if (!isApp && group) {
+    if (isDemandGen && group) {
+      const ad = args.demandGenVideoAd as {
+        youtubeVideo: string;
+        finalUrl: string;
+        businessName: string;
+        headlines: string[];
+        longHeadlines: string[];
+        descriptions: string[];
+      };
+      const logo = args.logo as { resourceName?: string };
+      const logoData = state.logoData;
+      if (!logo.resourceName && typeof logoData !== 'string') {
+        throw invalidArgument('The logo image could not be loaded for upload. Check the logo URL and try again.');
+      }
+      const video = `${customer}/assets/-4`;
+      const logoResource = logo.resourceName || `${customer}/assets/-5`;
+      const stamp = new Date().toISOString().slice(0, 19);
+      operations.push(
+        {
+          adGroupOperation: {
+            create: {
+              resourceName: adGroup,
+              campaign,
+              name: group.name,
+              status: 'ENABLED',
+              demandGenAdGroupSettings: { channelControls: demandGenChannelControls(args.demandGenChannels as string[]) },
+            },
+          },
+        },
+        {
+          assetOperation: {
+            create: {
+              resourceName: video,
+              name: `${String(args.youtubeVideoTitle || ad.businessName).slice(0, 100)} video ${stamp}`,
+              youtubeVideoAsset: { youtubeVideoId: parseYouTubeVideoId(ad.youtubeVideo) },
+            },
+          },
+        }
+      );
+      if (!logo.resourceName) {
+        operations.push({
+          assetOperation: { create: { resourceName: logoResource, name: `${ad.businessName} logo ${stamp}`, imageAsset: { data: logoData } } },
+        });
+      }
+      operations.push({
+        adGroupAdOperation: {
+          create: {
+            adGroup,
+            status: 'ENABLED',
+            ad: {
+              name: `${ad.businessName} video ad`,
+              finalUrls: [ad.finalUrl],
+              demandGenVideoResponsiveAd: {
+                businessName: { text: ad.businessName },
+                videos: [{ asset: video }],
+                logoImages: [{ asset: logoResource }],
+                headlines: ad.headlines.map((text) => ({ text })),
+                longHeadlines: ad.longHeadlines.map((text) => ({ text })),
+                descriptions: ad.descriptions.map((text) => ({ text })),
+              },
+            },
+          },
+        },
+      });
+    }
+    if (!isApp && !isDemandGen && group) {
       operations.push({
         adGroupOperation: {
           create: {
@@ -532,6 +785,9 @@ export const createCampaign: OperationDescriptor = {
         },
       });
     }
+    for (const language of (args.resolvedLanguages || []) as Array<{ resourceName: string }>) {
+      operations.push({ campaignCriterionOperation: { create: { campaign, language: { languageConstant: language.resourceName } } } });
+    }
 
     return [{ kind: 'combined', operations }];
   },
@@ -559,6 +815,7 @@ export const createCampaign: OperationDescriptor = {
       const app = (after.app || {}) as { appId?: string };
       if (app.appId !== args.appId) issues.push('app ID differs');
     } else {
+      if (args.campaignType === 'DEMAND_GEN' && after.channel !== 'DEMAND_GEN') issues.push(`campaign type is ${String(after.channel)}`);
       const strategy = String(args.biddingStrategy || 'MAXIMIZE_CLICKS');
       if (!(ACCEPTED_BIDDING[strategy] || []).includes(String(after.biddingStrategyType))) {
         issues.push(`bidding strategy is ${String(after.biddingStrategyType)}`);
@@ -585,6 +842,10 @@ export const createCampaign: OperationDescriptor = {
     }
     if (args.negativeGeoTargetType && geoSetting.negativeGeoTargetType !== args.negativeGeoTargetType) {
       issues.push(`negativeGeoTargetType is ${String(geoSetting.negativeGeoTargetType)}`);
+    }
+    const observedLanguages = new Set((after.languages || []) as string[]);
+    for (const language of (args.resolvedLanguages || []) as Array<{ resourceName: string; name: string }>) {
+      if (!observedLanguages.has(language.resourceName)) issues.push(`language missing: ${language.name}`);
     }
     return issues;
   },

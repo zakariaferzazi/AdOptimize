@@ -56,6 +56,35 @@ const SEGMENT_EXPANSIONS: Record<string, string> = {
   ksa: 'saudi arabia',
 };
 
+// Google Ads has no continent targets. Country criterion IDs are 2000 + ISO 3166-1 numeric code.
+const EU_COUNTRY_IDS = [
+  '2040', '2056', '2100', '2191', '2196', '2203', '2208', '2233', '2246', '2250', '2276', '2300', '2348', '2372',
+  '2380', '2428', '2440', '2442', '2470', '2528', '2616', '2620', '2642', '2703', '2705', '2724', '2752',
+];
+const EUROPE_COUNTRY_IDS = [
+  ...EU_COUNTRY_IDS,
+  // Non-EU European countries; Russia and Belarus are excluded because Google Ads does not serve there.
+  '2008', '2020', '2070', '2352', '2438', '2492', '2498', '2499', '2578', '2674', '2688', '2756', '2804', '2807', '2826',
+];
+const REGION_EXPANSIONS: Record<string, string[]> = {
+  europe: EUROPE_COUNTRY_IDS,
+  'all of europe': EUROPE_COUNTRY_IDS,
+  'european countries': EUROPE_COUNTRY_IDS,
+  eu: EU_COUNTRY_IDS,
+  'european union': EU_COUNTRY_IDS,
+};
+
+/** Replace region names Google Ads cannot target directly (e.g. "Europe") with their country IDs. */
+export function expandRegionAliases(inputs: string[]): string[] {
+  return inputs.flatMap((input) => REGION_EXPANSIONS[normalizeGeoName(input)] || [input]);
+}
+
+/** Lets "Europe except France" work: countries added only by a region are dropped when excluded. */
+export function dropExcludedRegionCountries(rawTargets: string[], targets: GeoTarget[], excludedResources: Set<string>): GeoTarget[] {
+  const regionIds = new Set(rawTargets.flatMap((input) => REGION_EXPANSIONS[normalizeGeoName(input)] || []));
+  return targets.filter((target) => !(regionIds.has(target.id) && excludedResources.has(target.resourceName)));
+}
+
 export function normalizeGeoName(value: string): string {
   return value
     .toLowerCase()
@@ -296,7 +325,7 @@ export async function resolveLocationInputs(
   inputs: string[],
   fieldLabel = 'location'
 ): Promise<GeoTarget[]> {
-  const cleaned = inputs.map((item) => item.trim()).filter(Boolean);
+  const cleaned = expandRegionAliases(inputs.map((item) => item.trim()).filter(Boolean));
   if (!cleaned.length) {
     throw invalidArgument(`At least one non-empty ${fieldLabel} is required.`);
   }

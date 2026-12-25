@@ -77,6 +77,52 @@ afterEach(() => {
   scripted.verify();
 });
 
+describe('YouTube video campaign creation', () => {
+  it('turns a tutorial promotion request into an approved, ready-to-serve Demand Gen campaign', async () => {
+    fake.account.assets!.push({ id: '777', name: 'Acme logo', type: 'IMAGE', width: 512, height: 512 });
+    fake.external['https://www.youtube.com/oembed'] = () => new Response(JSON.stringify({ title: 'Google Ads Search Campaign Setup for Beginners' }), { status: 200 });
+    scripted.script(
+      toolResponse([
+        {
+          name: 'create_campaign',
+          args: {
+            name: 'Tutorial Views - YouTube',
+            campaignType: 'DEMAND_GEN',
+            dailyBudget: 15,
+            targetLocations: ['United States', 'Canada', 'Australia', 'United Kingdom'],
+            languages: ['English'],
+            demandGenVideoAd: {
+              youtubeVideo: 'https://www.youtube.com/watch?v=eZu-ej_v0L0',
+              finalUrl: 'https://acme.example',
+              businessName: 'Acme',
+              headlines: ['Google Ads Made Simple'],
+              longHeadlines: ['Google Ads Search Campaign Setup for Beginners'],
+              descriptions: ['Watch the step-by-step tutorial.'],
+            },
+          },
+        },
+      ]),
+      textResponse('I prepared a paused YouTube campaign. Approve it on the card when ready.')
+    );
+
+    const turn = await chat('i did video tutorial for my saas and i need views and engagement, build me the right campaign: https://www.youtube.com/watch?v=eZu-ej_v0L0');
+    const proposal = turn.body.actionProposal;
+    expect(proposal).toMatchObject({ status: 'PENDING_APPROVAL', actionType: 'CREATE_CAMPAIGN' });
+    expect(proposal.proposedChanges).toMatch(/Demand Gen video campaign/);
+    expect(proposal.proposedChanges).toMatch(/Placements: youtube in stream, youtube in feed, youtube shorts/);
+
+    const done = await approveAndExecute(proposal);
+    expect(done.execution!.body).toMatchObject({ success: true, status: 'succeeded' });
+    expect(fake.account.campaigns.find((campaign) => campaign.name === 'Tutorial Views - YouTube')).toMatchObject({ channel: 'DEMAND_GEN', status: 'PAUSED' });
+    expect(fake.account.ads!.at(-1)!.ad.demandGenVideoResponsiveAd.logoImages).toEqual([{ asset: 'customers/1234567890/assets/777' }]);
+    // Internal values such as resolved IDs and asset references stay out of task memory.
+    const state = await loadAgentState('user-1', turn.body.conversationId);
+    expect(state.tasks[0].parameters).toMatchObject({ campaignType: 'DEMAND_GEN', dailyBudget: 15 });
+    expect(state.tasks[0].parameters).not.toHaveProperty('resolvedTargetLocations');
+    expect(state.tasks[0].parameters).not.toHaveProperty('logo');
+  });
+});
+
 describe('multi-turn campaign creation', () => {
   it('collects parameters across turns, handles a currency correction, revises the proposal and executes it', async () => {
     // Turn 1: objective and budget, no Google Ads data needed.

@@ -62,6 +62,8 @@ export interface PreparedChange {
   before: Record<string, unknown>;
   target: ProposalTarget;
   warnings: string[];
+  /** Extra state for validating the plan before proposing (e.g. image bytes). Never stored or shown to the model. */
+  planState?: Record<string, unknown>;
 }
 
 export type MutationStep =
