@@ -45,19 +45,18 @@ delivery status. It can attach or replace a saved account audience when grouped
 audiences were enabled at ad-group creation; newly created Demand Gen ad groups
 enable that setting. Google Ads does not allow it to be enabled on an existing
 ad group. The agent validates targeting proposals before approval and reads the
-settings back after execution. It does not create custom segments, clone legacy
-ad groups, or edit site/video placement exclusions. Performance Max, Shopping
+settings back after execution. It can also create reusable audiences from a new
+or existing custom segment (keywords, URLs, apps), affinity and in-market
+interests, life events, detailed demographics, your data segments, age and
+gender, with optional data-segment exclusions, and can attach the new audience
+to an eligible Demand Gen ad group in the same approved change. It does not clone legacy
+ad groups or edit site/video placement exclusions. Performance Max, Shopping
 and Display campaign creation are not currently supported.
 
 If a model hits its output limit without returning text or requesting data, the
 agent can retry once with lower reasoning effort, within the turn's remaining
 time and model-call budget. The retry keeps the selected model and its tools;
 account changes still require approval.
-
-If OpenRouter rejects the first request in a turn, the chat distinguishes
-request rejection, provider credit limits, rate limits, and timeouts. Worker
-logs record the model, failure source, and upstream status without the prompt
-or the provider's raw response.
 
 Long chats keep their full saved transcript, but each model request is
 cost-bounded. The current turn and the two before it are sent verbatim,

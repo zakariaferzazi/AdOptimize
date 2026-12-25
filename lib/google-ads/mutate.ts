@@ -42,6 +42,7 @@ export type MutateService =
   | 'campaignSharedSets'
   | 'biddingStrategies'
   | 'userLists'
+  | 'customAudiences'
   | 'assetGroups';
 
 export interface MutateOperation {

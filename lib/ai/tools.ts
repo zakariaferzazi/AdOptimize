@@ -3,6 +3,7 @@ import { accountToday, DATE_PRESETS, type GoogleAdsContext } from '@/lib/google-
 import { searchLocations } from '@/lib/google-ads/geo';
 import { listCampaignCreatives } from '@/lib/google-ads/creatives';
 import { getDemandGenTargeting } from '@/lib/google-ads/operations/demand-gen-targeting';
+import { SEGMENT_KINDS, searchAudienceSegments } from '@/lib/google-ads/operations/audiences';
 import {
   getCampaignDetails,
   getAccountInfo,
@@ -214,6 +215,21 @@ const READ_TOOLS: ReadTool[] = [
       additionalProperties: false,
     },
     handler: getDemandGenTargeting,
+  },
+  {
+    name: 'search_audience_segments',
+    kind: 'read',
+    description: 'Find audience building blocks by name: Google affinity and in-market interests, life events, detailed demographics, the account\'s custom segments, your data segments (remarketing / customer lists) and saved audiences. Returns IDs for create_audience and update_demand_gen_targeting.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Words that must all appear in the segment name, e.g. "software" or "small business". Omit to list.' },
+        types: { type: 'array', items: { type: 'string', enum: [...SEGMENT_KINDS] }, description: 'Limit to these segment types.' },
+        limit: { type: 'number', minimum: 1, maximum: 50 },
+      },
+      additionalProperties: false,
+    },
+    handler: searchAudienceSegments,
   },
   {
     name: 'list_campaign_creatives',

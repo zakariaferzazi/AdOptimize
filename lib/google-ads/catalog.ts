@@ -3,6 +3,7 @@ import { CONVERSION_OPERATIONS } from './operations/conversion-ops';
 import { STRUCTURE_OPERATIONS } from './operations/structure-ops';
 import { createCampaign } from './operations/create-campaign';
 import { updateDemandGenTargeting } from './operations/demand-gen-targeting';
+import { createAudience } from './operations/audiences';
 import type { OperationDescriptor } from './operations/types';
 
 /**
@@ -19,6 +20,7 @@ export const OPERATION_CATALOG: OperationDescriptor[] = [
   ...CAMPAIGN_OPERATIONS,
   createCampaign,
   updateDemandGenTargeting,
+  createAudience,
   ...CONVERSION_OPERATIONS,
   ...STRUCTURE_OPERATIONS,
 ];

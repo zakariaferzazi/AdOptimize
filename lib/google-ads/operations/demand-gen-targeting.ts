@@ -13,7 +13,7 @@ function numericId(value: unknown, field: string) {
   return value;
 }
 
-async function readTarget(context: GoogleAdsContext, adGroupId: string) {
+export async function readTarget(context: GoogleAdsContext, adGroupId: string) {
   const [row] = await runGaql(context, `
     SELECT ad_group.id, ad_group.name, ad_group.status, ad_group.audience_setting.use_audience_grouped,
            ad_group.optimized_targeting_enabled, campaign.id, campaign.name, campaign.status,
@@ -52,7 +52,7 @@ async function readTarget(context: GoogleAdsContext, adGroupId: string) {
   };
 }
 
-async function readAudienceCriteria(context: GoogleAdsContext, adGroupId: string) {
+export async function readAudienceCriteria(context: GoogleAdsContext, adGroupId: string) {
   const rows = await runGaql(context, `
     SELECT ad_group_criterion.resource_name, ad_group_criterion.audience.audience, ad_group_criterion.status
     FROM ad_group_criterion WHERE ad_group.id = ${adGroupId} AND ad_group_criterion.type = 'AUDIENCE'

@@ -217,6 +217,69 @@ describe('Demand Gen targeting', () => {
     expect(result.execution?.body).toMatchObject({ status: 'failed', error: expect.stringContaining('The account changed after this proposal was created') });
     expect(fake.mutates()).toHaveLength(0);
   });
+  it('creates a custom segment and audience after approval, then uses it in the paused ad group', async () => {
+    const { campaign, group } = pausedVideoGroup(true);
+    const oldCriterion = { adGroupId: group.id, criterionId: '401', audience: 'customers/1234567890/audiences/300', status: 'ENABLED' };
+    fake.account.audienceCriteria = [oldCriterion];
+    fake.account.userInterests = [{ id: '80432', name: 'Business Software', taxonomy: 'IN_MARKET' }, { id: '92948', name: 'Technophiles', taxonomy: 'AFFINITY' }];
+    scripted.script(
+      toolResponse([{ name: 'search_audience_segments', args: { query: 'software', types: ['IN_MARKET'] } }]),
+      toolResponse([{ name: 'create_audience', args: {
+        name: 'SaaS tutorial seekers',
+        customSegment: { name: 'Google Ads tutorial searchers', type: 'SEARCH', keywords: ['google ads tutorial', 'google ads tutorial', 'how to run google ads'] },
+        interestIds: ['80432'],
+        ageRanges: ['25-34', '35-44'],
+        attachToAdGroupId: group.id,
+      } }]),
+      textResponse('Review the new audience. The campaign stays paused.'),
+    );
+    const turn = await chat('Create an audience of people searching for Google Ads tutorials who are in-market for business software, and use it on this ad group.');
+    const lookup = JSON.stringify(scripted.lastToolResult(scripted.requests[1]));
+    expect(lookup).toContain('Business Software');
+    expect(lookup).not.toContain('Technophiles');
+    const proposal = turn.body.actionProposal;
+    expect(proposal).toMatchObject({ status: 'PENDING_APPROVAL' });
+    expect(proposal.proposedChanges).toContain('Business Software (ID 80432)');
+    expect(proposal.proposedChanges).toContain('google ads tutorial, how to run google ads');
+    expect(fake.mutates()).toHaveLength(0);
+    expect(fake.mutates(true)).toEqual([expect.objectContaining({ service: 'customAudiences', validateOnly: true })]);
+
+    const result = await approveAndExecute(proposal, true);
+    expect(result.execution?.body).toMatchObject({ status: 'succeeded' });
+    const segment = fake.account.customAudiences!.at(-1)!;
+    expect(segment).toMatchObject({ name: 'Google Ads tutorial searchers', type: 'SEARCH' });
+    expect(segment.members).toEqual([
+      { memberType: 'KEYWORD', keyword: 'google ads tutorial' },
+      { memberType: 'KEYWORD', keyword: 'how to run google ads' },
+    ]);
+    const audience = fake.account.audiences!.at(-1)!;
+    expect(audience.dimensions).toEqual([
+      { audienceSegments: { segments: [
+        { customAudience: { customAudience: `customers/1234567890/customAudiences/${segment.id}` } },
+        { userInterest: { userInterestCategory: 'customers/1234567890/userInterests/80432' } },
+      ] } },
+      { age: { ageRanges: [{ minAge: 25, maxAge: 34 }, { minAge: 35, maxAge: 44 }], includeUndetermined: true } },
+    ]);
+    expect(oldCriterion.status).toBe('REMOVED');
+    expect(fake.account.audienceCriteria!.at(-1)).toMatchObject({ status: 'ENABLED', audience: `customers/1234567890/audiences/${audience.id}` });
+    expect(campaign.status).toBe('PAUSED');
+    expect(group.status).toBe('PAUSED');
+  });
+
+  it('refuses duplicate audience names and legacy ad groups before any Google Ads request', async () => {
+    const { group } = pausedVideoGroup(false);
+    scripted.script(
+      toolResponse([{ name: 'create_audience', args: { name: 'Google Ads tutorial intent', genders: ['FEMALE'] } }]),
+      toolResponse([{ name: 'create_audience', args: { name: 'Women 25-34', ageRanges: ['25-34'], genders: ['FEMALE'], attachToAdGroupId: group.id } }]),
+      textResponse('That name exists, and this ad group cannot use grouped audiences.'),
+    );
+    const turn = await chat('Create a women-only audience and use it on this ad group.');
+    expect(turn.body.actionProposal).toBeFalsy();
+    const errors = scripted.toolResults(scripted.requests[2]).map((result) => JSON.stringify(result.payload));
+    expect(errors[0]).toContain('already exists');
+    expect(errors[1]).toContain('not created with grouped audiences');
+    expect(fake.mutates(true)).toHaveLength(0);
+  });
 });
 
 describe('multi-turn campaign creation', () => {

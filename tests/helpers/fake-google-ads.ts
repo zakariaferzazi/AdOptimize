@@ -97,7 +97,10 @@ export interface FakeAccount {
   assets?: Array<{ id: string; name: string; type: string; width?: number; height?: number; youtubeVideoId?: string; data?: string }>;
   campaignLanguages?: Array<{ campaignId: string; languageConstant: string }>;
   adGroupSettings?: Record<string, unknown>;
-  audiences?: Array<{ id: string; name: string; description?: string }>;
+  audiences?: Array<{ id: string; name: string; description?: string; dimensions?: unknown[]; exclusionDimension?: unknown }>;
+  customAudiences?: Array<{ id: string; name: string; type: string; members: unknown[] }>;
+  userInterests?: Array<{ id: string; name: string; taxonomy: string }>;
+  userLists?: Array<{ id: string; name: string; type: string }>;
   audienceCriteria?: Array<{ adGroupId: string; criterionId: string; audience: string; status: string }>;
   ads?: Array<{ adGroupId: string; ad: Record<string, any> }>;
 }
@@ -489,9 +492,24 @@ export class FakeGoogleAds {
       case 'audience': {
         const audienceId = idFilter(query, 'audience.id');
         return (account.audiences || []).filter((audience) => !audienceId || audience.id === audienceId).map((audience) => ({
-          audience: { ...audience, resourceName: `customers/${cid}/audiences/${audience.id}` },
+          audience: { ...audience, status: 'ENABLED', resourceName: `customers/${cid}/audiences/${audience.id}` },
         }));
       }
+      case 'custom_audience': {
+        const id = idFilter(query, 'custom_audience.id');
+        return (account.customAudiences || []).filter((item) => !id || item.id === id).map((item) => ({ customAudience: { ...item, status: 'ENABLED' } }));
+      }
+      case 'user_interest': {
+        const taxonomy = /taxonomy_type = '(\w+)'/.exec(query)?.[1];
+        return (account.userInterests || []).filter((item) => !taxonomy || item.taxonomy === taxonomy).map((item) => ({
+          userInterest: { userInterestId: item.id, name: item.name, taxonomyType: item.taxonomy },
+        }));
+      }
+      case 'user_list':
+        return (account.userLists || []).map((item) => ({ userList: item }));
+      case 'life_event':
+      case 'detailed_demographic':
+        return [];
       case 'ad_group_criterion':
       case 'keyword_view': {
         if (/ad_group_criterion\.type = 'AUDIENCE'/.test(query)) {
@@ -784,7 +802,7 @@ export class FakeGoogleAds {
         if (create.audience) {
           const adGroupId = this.idFromResource(real(create.adGroup));
           if (!this.account.adGroups.find((group) => group.id === adGroupId)?.groupedAudience) throw new Error('GROUPED_AUDIENCE_REQUIRED');
-          (this.account.audienceCriteria ??= []).push({ adGroupId, criterionId: id, status: create.status, audience: create.audience.audience });
+          (this.account.audienceCriteria ??= []).push({ adGroupId, criterionId: id, status: create.status, audience: real(create.audience.audience) });
           responses.push({ adGroupCriterionResult: { resourceName: `customers/${cid}/adGroupCriteria/${adGroupId}~${id}` } });
           continue;
         }
@@ -832,6 +850,13 @@ export class FakeGoogleAds {
           });
         }
         responses.push({ campaignCriterionResult: { resourceName: `customers/${cid}/campaignCriteria/${resolvedCampaignId}~${id}` } });
+      } else if (kind === 'audienceOperation') {
+        const create = value.create;
+        if ((this.account.audiences || []).some((item) => item.name === create.name)) throw new Error('DUPLICATE_AUDIENCE_NAME');
+        const id = String(this.nextId++);
+        temp.set(create.resourceName, `customers/${cid}/audiences/${id}`);
+        (this.account.audiences ??= []).push({ id, name: create.name, description: create.description, dimensions: create.dimensions, exclusionDimension: create.exclusionDimension });
+        responses.push({ audienceResult: { resourceName: `customers/${cid}/audiences/${id}` } });
       } else if (kind === 'conversionGoalCampaignConfigOperation') {
         const campaignId = this.idFromResource(value.update.resourceName);
         this.account.goalConfigs[campaignId] = { level: 'CAMPAIGN', customGoal: value.update.customConversionGoal };
@@ -927,6 +952,12 @@ export class FakeGoogleAds {
             });
           }
           results.push({ resourceName: `customers/${cid}/campaignCriteria/${campId}~${id}` });
+          continue;
+        }
+        case 'customAudiences': {
+          const id = String(this.nextId++);
+          (this.account.customAudiences ??= []).push({ id, name: create.name, type: create.type, members: create.members });
+          results.push({ resourceName: `customers/${cid}/customAudiences/${id}` });
           continue;
         }
         case 'customConversionGoals': {
