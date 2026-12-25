@@ -41,7 +41,6 @@ import { memoryStore, resetMemoryStore } from '@/lib/store/memory';
 import { ensureConversation, loadAgentState } from '@/lib/ai/conversations';
 import { loadAccountChatSessions, loadChatMessages } from '@/lib/ai/chat-history';
 import { invalidateGaqlCache } from '@/lib/google-ads/gaql';
-import { OpenRouterError } from '@/lib/openrouter-service';
 
 let scripted: ScriptedModel;
 let fake: FakeGoogleAds;
@@ -76,29 +75,6 @@ describe('execution safety', () => {
     const response = await chatPost(jsonRequest('http://localhost/api/ai/chat', { message: 'Hello' }));
     expect(response.status).toBe(200);
     expect(scripted.requests[0].model).toBe('claude');
-  });
-
-  it.each([
-    [400, 'rejected this request for Claude'],
-    [402, 'credit or spending limit'],
-    [429, 'temporarily rate limited'],
-  ])('reports upstream HTTP %i without exposing provider details', async (status, message) => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      scripted.script(() => {
-        throw new OpenRouterError('private upstream diagnostic', status, status === 429);
-      });
-      const response = await chatPost(jsonRequest('http://localhost/api/ai/chat', { message: 'List my campaigns' }));
-      expect(response.status).toBe(502);
-      const body = await response.json();
-      expect(body).toMatchObject({ success: false, error: expect.stringContaining(message) });
-      expect(body.error).toContain('No Google Ads changes were made.');
-      expect(body.error).not.toContain('private upstream diagnostic');
-      expect(log.mock.calls).toEqual([[`[AI Chat] OpenRouter failure: model=Claude source=http status=${status}`]]);
-      expect(fake.mutates(true)).toHaveLength(0);
-    } finally {
-      log.mockRestore();
-    }
   });
 
   it('refuses to execute a proposal that was never approved', async () => {

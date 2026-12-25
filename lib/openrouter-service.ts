@@ -92,13 +92,11 @@ export interface OpenRouterResponse {
 export class OpenRouterError extends Error {
   readonly status: number;
   readonly retryable: boolean;
-  readonly source: 'http' | 'provider' | 'timeout' | 'configuration';
-  constructor(message: string, status: number, retryable: boolean, source: OpenRouterError['source'] = 'http') {
+  constructor(message: string, status: number, retryable: boolean) {
     super(message);
     this.name = 'OpenRouterError';
     this.status = status;
     this.retryable = retryable;
-    this.source = source;
   }
 }
 
@@ -207,23 +205,23 @@ async function postChat(body: Record<string, unknown>, apiKey: string, timeoutMs
       signal: controller.signal,
     });
     if (!response.ok) {
+      const detail = (await response.text()).slice(0, 500);
       const retryable = response.status === 429 || response.status >= 500;
-      throw new OpenRouterError(`OpenRouter request failed (${response.status}).`, response.status, retryable);
+      throw new OpenRouterError(`OpenRouter request failed (${response.status}): ${detail}`, response.status, retryable);
     }
     const data = await response.json();
     if (data?.error) {
       const status = Number(data.error.code) || 502;
       throw new OpenRouterError(
-        `OpenRouter provider error (${status}).`,
+        `OpenRouter provider error: ${String(data.error.message || 'unknown').slice(0, 300)}`,
         status,
-        status === 429 || status >= 500,
-        'provider',
+        status === 429 || status >= 500
       );
     }
     return data;
   } catch (error) {
     if (controller.signal.aborted) {
-      throw new OpenRouterError(`The model did not respond within ${Math.round(timeoutMs / 1000)} seconds.`, 504, false, 'timeout');
+      throw new OpenRouterError(`The model did not respond within ${Math.round(timeoutMs / 1000)} seconds.`, 504, false);
     }
     throw error;
   } finally {
@@ -237,8 +235,8 @@ export async function sendOpenRouterChat(options: OpenRouterChatOptions): Promis
   const modelUsed = getModelDisplayName(chosenModel);
   const apiKey = getOpenRouterApiKey();
 
-  if (!apiKey) throw new OpenRouterError('OPENROUTER_API_KEY is not configured.', 503, false, 'configuration');
-  if (!targetModel) throw new OpenRouterError(`No model is configured for ${modelUsed}. Set the matching MODEL_* Cloudflare variable.`, 503, false, 'configuration');
+  if (!apiKey) throw new Error('OPENROUTER_API_KEY is not configured.');
+  if (!targetModel) throw new Error(`No model is configured for ${modelUsed}. Set the matching MODEL_* Cloudflare variable.`);
 
   const body: Record<string, unknown> = {
     model: targetModel,
