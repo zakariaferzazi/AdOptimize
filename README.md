@@ -54,6 +54,11 @@ agent can retry once with lower reasoning effort, within the turn's remaining
 time and model-call budget. The retry keeps the selected model and its tools;
 account changes still require approval.
 
+If OpenRouter rejects the first request in a turn, the chat distinguishes
+request rejection, provider credit limits, rate limits, and timeouts. Worker
+logs record the model, failure source, and upstream status without the prompt
+or the provider's raw response.
+
 Long chats keep their full saved transcript, but each model request is
 cost-bounded. The current turn and the two before it are sent verbatim,
 including Google Ads tool results. Older turns keep the user's message and the

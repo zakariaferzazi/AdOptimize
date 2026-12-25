@@ -18,7 +18,7 @@ import { recordProposalOutcome } from '@/lib/ai/agent-state';
 import { getStore } from '@/lib/store';
 import { syncProposalToFirestore } from '@/lib/store/firestore-fallback';
 import { newRequestStats, type GoogleAdsContext } from '@/lib/google-ads/gaql';
-import { OpenRouterError } from '@/lib/openrouter-service';
+import { getModelDisplayName, OpenRouterError } from '@/lib/openrouter-service';
 import type { ProposedAccountChange } from '@/types/adoptimize';
 
 export const dynamic = 'force-dynamic';
@@ -33,14 +33,29 @@ export const maxDuration = 60;
  * tool calls, tool results, reply) plus the updated state are persisted.
  */
 export const POST = withSubscription(handleChat);
+
+function modelFailureMessage(error: OpenRouterError, model: string): string {
+  if (error.source === 'timeout') return `${model} took too long to respond. Please retry.`;
+  if (error.source === 'configuration' || error.status === 401 || error.status === 403) {
+    return 'The AI service is not configured or authorized to process this request. Contact AdOptimize support.';
+  }
+  if (error.status === 402) return 'The AI service has reached its provider credit or spending limit. Contact AdOptimize support.';
+  if (error.status === 429) return `${model} is temporarily rate limited. Wait a moment and retry.`;
+  if (error.status === 400 || error.status === 422) {
+    return `The AI service rejected this request for ${model}. Try a shorter message or another model.`;
+  }
+  return `${model} could not process this request. Please try again or switch models.`;
+}
+
 async function handleChat(req: NextRequest) {
+  let model = 'claude';
   try {
     const identity = await requireIdentity(req);
     const idToken = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
 
     const body = await req.json();
     const message = typeof body?.message === 'string' ? body.message.trim() : '';
-    const model = String(body?.model || body?.modelTier || 'claude');
+    model = String(body?.model || body?.modelTier || 'claude');
     const requestedConversationId = typeof body?.conversationId === 'string' ? body.conversationId : undefined;
 
     if (!message) {
@@ -227,17 +242,21 @@ async function handleChat(req: NextRequest) {
     if (error instanceof AccountBindingError) {
       return NextResponse.json({ success: false, error: error.message }, { status: 403 });
     }
+    if (error instanceof OpenRouterError) {
+      const modelName = getModelDisplayName(model);
+      console.error(`[AI Chat] OpenRouter failure: model=${modelName} source=${error.source} status=${error.status}`);
+      return NextResponse.json(
+        { success: false, error: `${modelFailureMessage(error, modelName)} No Google Ads changes were made.` },
+        { status: 502 },
+      );
+    }
     console.error('[AI Chat] Request failed:', error);
-    const modelFailure =
-      error instanceof OpenRouterError || /OpenRouter|No model is configured/i.test(error instanceof Error ? error.message : '');
     return NextResponse.json(
       {
         success: false,
-        error: modelFailure
-          ? 'The AI model did not respond, so this message was not processed. No Google Ads changes were made. Please try again or switch model.'
-          : 'The marketing agent could not complete this request. No Google Ads changes were made. Please try again.',
+        error: 'The marketing agent could not complete this request. No Google Ads changes were made. Please try again.',
       },
-      { status: modelFailure ? 502 : 500 }
+      { status: 500 }
     );
   }
 }
