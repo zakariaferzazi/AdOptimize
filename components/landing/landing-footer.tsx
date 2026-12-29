@@ -94,14 +94,18 @@ export function LandingFooter() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="https://peeklaunch.com/api/badge/adoptimize" alt="Featured on PeekLaunch" width="220" height="48" loading="lazy" decoding="async" />
         </a>
-        <a href="https://tooldirs.com" target="_blank" rel="noopener noreferrer" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="https://tooldirs.com/badge/badge_dark.svg" alt="Featured on ToolDirs" width="200" height="54" loading="lazy" decoding="async" />
-        </a>
-        <a href="https://saaslineup.com/product/adoptimize?ref=badge" target="_blank" rel="noopener noreferrer" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="https://saaslineup.com/badge/adoptimize.svg" alt="Featured on SaaSLineup" width="182" height="46" loading="lazy" decoding="async" />
-        </a>
+<a href="https://siftfox.com/tool/adoptimize" target="_blank" rel="noopener noreferrer" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+  {/* eslint-disable-next-line @next/next/no-img-element */}
+  <img src="https://siftfox.com/badges/live-light.svg" alt="Live on SiftFox" width="168" height="56" loading="lazy" decoding="async" />
+</a>
+<a href="https://tooldirs.com" target="_blank" rel="noopener noreferrer" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+  {/* eslint-disable-next-line @next/next/no-img-element */}
+  <img src="https://tooldirs.com/badge/badge_dark.svg" alt="Featured on ToolDirs" width="200" height="54" loading="lazy" decoding="async" />
+</a>
+<a href="https://saaslineup.com/product/adoptimize?ref=badge" target="_blank" rel="noopener noreferrer" className="rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+  {/* eslint-disable-next-line @next/next/no-img-element */}
+  <img src="https://saaslineup.com/badge/adoptimize.svg" alt="Featured on SaaSLineup" width="182" height="46" loading="lazy" decoding="async" />
+</a>
       </BadgeCarousel>
       <footer className={`relative overflow-hidden ${lp.darkBg} text-white`}>
         <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-[#7C3AED]/40 blur-[110px]" />
